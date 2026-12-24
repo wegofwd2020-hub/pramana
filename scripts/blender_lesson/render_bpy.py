@@ -63,8 +63,26 @@ def _material(bpy: Any, name: str, rgba: tuple[float, float, float, float]) -> A
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     if bsdf is None:
         raise RenderError("material has no Principled BSDF node; cannot set colour")
-    bsdf.inputs["Base Color"].default_value = rgba
+    # Unlit: the sun (energy 3.0) and white world would multiply the base colour
+    # past 1.0 and clip it under the Standard view transform, so emission
+    # carries the colour and the light-dependent base stays black. Specular is
+    # zeroed too, or the sun's highlight lifts every colour above its true value.
+    bsdf.inputs["Base Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+    bsdf.inputs["Emission Color"].default_value = rgba
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    _kill_specular(bsdf)
     return mat
+
+
+def _kill_specular(bsdf: Any) -> None:
+    """Remove the specular lobe so only the emission reaches the frame."""
+    for name in ("Specular IOR Level", "Specular"):
+        try:
+            socket = bsdf.inputs[name]
+        except KeyError:  # the socket name moved between Blender versions
+            continue
+        socket.default_value = 0.0
+        return
 
 
 def _link(bpy: Any, obj: Any) -> None:
@@ -123,6 +141,10 @@ def _picture(
     texture.image = image
     tree.links.new(texture.outputs["Color"], bsdf.inputs["Emission Color"])
     bsdf.inputs["Emission Strength"].default_value = 1.0
+    # Black base so the sun and world cannot add lit diffuse on top of the
+    # emission; that sum clipped to white and made the picture vanish.
+    bsdf.inputs["Base Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+    _kill_specular(bsdf)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(
         [(x0, y0, PICTURE_Z), (x1, y0, PICTURE_Z), (x1, y1, PICTURE_Z), (x0, y1, PICTURE_Z)],

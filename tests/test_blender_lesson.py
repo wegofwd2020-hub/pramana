@@ -19,7 +19,7 @@ import sys
 import zlib
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import MagicMock
 
 import pytest
@@ -47,7 +47,7 @@ from scripts.blender_lesson.primitives import (
     primitive_from_dict,
     primitive_to_dict,
 )
-from scripts.blender_lesson.render_bpy import RenderError, build_scene
+from scripts.blender_lesson.render_bpy import BOX_RGBA, RenderError, build_scene
 from scripts.blender_lesson.spec import (
     ChecklistVisual,
     DialogueVisual,
@@ -953,3 +953,73 @@ class TestColourManagement:
         }
         build_scene(bpy, job)
         assert bpy.context.scene.view_settings.view_transform == "Standard"
+
+
+class TestUnlitMaterials:
+    """Colours must reach the frame exactly as the spec states them.
+
+    The scene's sun (energy 3.0) and white world multiply every diffuse colour;
+    a picture is emission plus that lit diffuse, so under the Standard view
+    transform it clips to pure white and disappears. Keeping Base Color black
+    and letting emission carry the colour/image makes the render unlit.
+    """
+
+    JOB: ClassVar[dict[str, Any]] = {
+        "scene_id": 1,
+        "fps": 24,
+        "frames": 10,
+        "frames_dir": "frames",
+        "resolution": [1280, 720],
+        "primitives": [
+            {"type": "box", "x": 1.0, "y": 1.0, "w": 2.0, "h": 1.0, "label": "A"},
+            {"type": "picture", "x": 0.0, "y": 0.0, "w": 16.0, "h": 9.0, "path": "/mock/o.png"},
+        ],
+    }
+
+    @staticmethod
+    def _inputs() -> dict[str, Any]:
+        """Per-key sockets: MagicMock's ``inputs[...]`` returns one shared child."""
+
+        class Inputs(dict):
+            def __missing__(self, key: str) -> MagicMock:
+                self[key] = MagicMock(name=key)
+                return self[key]
+
+        return Inputs()
+
+    @staticmethod
+    def _created() -> tuple[MagicMock, dict[str, MagicMock]]:
+        created: dict[str, MagicMock] = {}
+        bpy = MagicMock()
+
+        def record(name: str) -> MagicMock:
+            mock = MagicMock(name=name)
+            mock.node_tree.nodes.get.return_value.inputs = TestUnlitMaterials._inputs()
+            created[name] = mock
+            return mock
+
+        bpy.data.materials.new.side_effect = record
+        build_scene(bpy, dict(TestUnlitMaterials.JOB))
+        return bpy, created
+
+    @staticmethod
+    def _bsdf(created: dict[str, MagicMock], material: str) -> MagicMock:
+        return created[material].node_tree.nodes.get.return_value
+
+    def test_a_box_is_lit_by_its_own_emission_only(self) -> None:
+        _, created = self._created()
+        box = self._bsdf(created, "box")
+        assert box.inputs["Base Color"].default_value == (0.0, 0.0, 0.0, 1.0)
+        assert box.inputs["Emission Color"].default_value == BOX_RGBA
+        assert box.inputs["Emission Strength"].default_value == 1.0
+        assert box.inputs["Specular IOR Level"].default_value == 0.0
+
+    def test_a_picture_emits_its_texture_over_a_black_base(self) -> None:
+        _, created = self._created()
+        picture = self._bsdf(created, "p001-mat")
+        assert picture.inputs["Base Color"].default_value == (0.0, 0.0, 0.0, 1.0)
+        assert picture.inputs["Emission Strength"].default_value == 1.0
+        assert picture.inputs["Specular IOR Level"].default_value == 0.0
+        # the image feeds emission, never the light-dependent base colour
+        links = created["p001-mat"].node_tree.links.new.call_args_list
+        assert any(dst is picture.inputs["Emission Color"] for _, dst in (c.args for c in links))
