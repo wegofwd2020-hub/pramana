@@ -51,7 +51,7 @@ Row = dict[str, Any]
 _SETTLED = {AssignmentStatus.PASSED.value}
 
 
-def _status_as_of(as_of: datetime) -> Select[tuple[str, str, str, datetime]]:
+def _status_as_of(as_of: datetime) -> Select[*tuple[Any, ...]]:
     """Latest recorded status per assignment at or before ``as_of``.
 
     ``DISTINCT ON`` with ``audit_id DESC`` picks the most recent entry per
@@ -72,10 +72,12 @@ def _status_as_of(as_of: datetime) -> Select[tuple[str, str, str, datetime]]:
     )
 
 
-def _joined(as_of: datetime, tenant_id: uuid.UUID, framework_tag: str | None) -> Select[Any]:
+def _joined(
+    as_of: datetime, tenant_id: uuid.UUID, framework_tag: str | None
+) -> Select[*tuple[Any, ...]]:
     """Historical status joined to the immutable identity of its assignment."""
     hist = _status_as_of(as_of).subquery()
-    stmt = (
+    stmt: Select[*tuple[Any, ...]] = (
         select(
             hist.c.assignment_id,
             hist.c.status,

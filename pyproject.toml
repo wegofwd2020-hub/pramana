@@ -215,6 +215,9 @@ disallow_untyped_defs = false
 minversion = "8.0"
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# pytest-asyncio >=1.x warns at configure time when this is unset; our
+# filterwarnings turns that warning into an error (INTERNALERROR), so pin it.
+asyncio_default_fixture_loop_scope = "function"
 addopts = [
     "-ra",
     "--strict-markers",

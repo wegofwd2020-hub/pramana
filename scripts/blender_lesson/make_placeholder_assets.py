@@ -45,7 +45,7 @@ def _canvas(
 
 
 def _finish(img: Image.Image, path: Path, size: tuple[int, int]) -> None:
-    img.resize(size, Image.LANCZOS).save(path)
+    img.resize(size, Image.Resampling.LANCZOS).save(path)
 
 
 def _s(*values: int) -> list[int]:
