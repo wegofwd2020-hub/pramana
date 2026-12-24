@@ -2,6 +2,21 @@
 
 Resume here. Branch: `feat/blender-lesson-renderer`. No PR opened yet.
 
+## Update (2026-12-24): picture issue fixed
+
+Commit `885cdff` closes the open picture issue below. Root cause: materials
+were lit — emission (the image) plus diffuse and specular under the sun
+(energy 3.0) and white world summed past 1.0. Filmic compressed that (the
+"visible but washed out" earlier frames); the Standard view transform clipped
+it to white, so pictures vanished and boxes/text came out washed. Materials
+are now unlit (black base, emission carries colour/image, specular off),
+so colours render exact — wall (237,233,225) vs source (236,232,224), box
+(112,162,207) vs BOX_RGBA encoded (111,162,206). Fresh 11-scene render of
+US-SOX-0003 verified: office background, portraits, bubbles and dark text all
+correct, `out/us-sox-0003/lesson.mp4` (55 s), `render.log` clean. Pending
+decision 1 is done; the colour fix is confirmed.
+
+
 ## Where things stand
 
 Working on vaganam (Ubuntu 24.04, Blender 4.0.2, ffmpeg, Piper).
@@ -65,7 +80,8 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Pending decisions and tasks
 
-1. Fix the picture render (see above), then confirm the colour fix in a fresh frame.
+1. ~~Fix the picture render, then confirm the colour fix in a fresh frame.~~
+   Done 2026-12-24, see "Update" above (`885cdff`).
 2. Check that the manager and intern voices sound right. Swap them in the YAML if not.
 3. Real artwork: the placeholders are simple drawings. Replace the PNGs in `examples/assets/us-sox-0003/` with real images, keeping the names. The test `test_the_draft_assets_match_the_generator` will then fail by design; loosen it to "files exist and are valid images" if real art is used.
 4. SME and legal review of the US-SOX-0003 script (gate 1). Confirm the §806 wording against `docs/frameworks/framework_sox.md` before approval. Remove `--allow-draft` only after approval.
