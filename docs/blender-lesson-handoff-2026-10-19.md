@@ -1,6 +1,6 @@
 # Blender lesson renderer: handoff (2026-10-19)
 
-Resume here. Branch: `feat/blender-lesson-renderer`. No PR opened yet.
+Resume here. Branch: `feat/blender-lesson-renderer`. PR open: https://github.com/wegofwd2020-hub/pramana/pull/56
 
 ## Update (2026-12-24): picture issue fixed
 
@@ -85,7 +85,13 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 2. ~~Check that the manager and intern voices sound right.~~ Done 2026-12-24:
    all three preview clips (manager/ryan-high, intern/joe-medium,
    narrator/lessac-medium) confirmed correct in tone and volume; no swap.
-3. Real artwork: the placeholders are simple drawings. Replace the PNGs in `examples/assets/us-sox-0003/` with real images, keeping the names. The test `test_the_draft_assets_match_the_generator` will then fail by design; loosen it to "files exist and are valid images" if real art is used.
+3. ~~Real artwork: the placeholders are simple drawings.~~ Done 2026-12-24:
+   image-model generation was unavailable (empty OpenCode balance), so the
+   Pillow generator itself was upgraded — richer flat-vector portraits and
+   office scene, drawn at 2x for clean edges — and the new PNGs shipped under
+   the same names. The old byte-identity test was replaced (2026-12-24) by
+   "files exist, decode, portraits square, background 16:9". Commissioned
+   artwork can still replace the PNGs later.
 4. ~~SME and legal review of the US-SOX-0003 script (gate 1).~~ Approved
    2026-12-24 (script, the `#### Section 806` paragraph, and the quiz — all
    three signed off together). `status: draft` → `status: approved` in the
@@ -100,7 +106,8 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
    retake re-watches the video (`VIDEO_MIN_WATCH_PCT` already gates first
    attempt).
 6. Storyboard v2 for US-SOX-0001 (hook, objectives, worked example, recap, quiz), drafted but not built. Waiting on the user's call.
-7. Open the PR for `feat/blender-lesson-renderer`: https://github.com/wegofwd2020-hub/pramana/pull/new/feat/blender-lesson-renderer
+7. ~~Open the PR for `feat/blender-lesson-renderer`~~ Opened 2026-12-24:
+   https://github.com/wegofwd2020-hub/pramana/pull/56
 8. Gate 2: a human reviews each rendered MP4 against its approved script before publication.
 
 ## Resume prompt
