@@ -702,9 +702,11 @@ class TestDialogueSpec:
         with pytest.raises(SpecError):
             load_lesson(self._write(tmp_path, _lesson_dict(cast=cast)))
 
-    def test_the_us_sox_0003_draft_script_validates(self) -> None:
+    def test_the_us_sox_0003_script_validates(self) -> None:
         lesson, _ = load_lesson(EXAMPLES / "us-sox-0003.yaml")
-        assert lesson.status == "draft"
+        # Gate 1 approved the script 2026-12-24, so the example renders
+        # without --allow-draft.
+        assert lesson.status == "approved"
         assert [s.id for s in lesson.cast] == ["manager", "intern"]
         assert len(lesson.scenes) == 11
 
@@ -930,14 +932,30 @@ class TestPictures:
         with Image.open(paths[0]) as portrait:
             assert portrait.size == (512, 512)
 
-    def test_the_draft_assets_match_the_generator(self, tmp_path: Path) -> None:
-        pytest.importorskip("PIL")
-        from scripts.blender_lesson.make_placeholder_assets import generate
+    def test_the_shipped_assets_exist_and_are_valid_images(self) -> None:
+        """Real artwork replaces the generator's output, so the bytes may differ.
 
-        fresh = generate(tmp_path / "assets")
-        for path in fresh:
-            shipped = EXAMPLES / "assets" / "us-sox-0003" / path.name
-            assert shipped.read_bytes() == path.read_bytes(), f"{path.name} is out of date"
+        The renderer only needs each file present, decodable, and shaped for its
+        slot: portraits square (the layout draws a square picture box), the
+        background 16:9 (it fills the canvas).
+        """
+        pytest.importorskip("PIL")
+        from PIL import Image
+
+        root = EXAMPLES / "assets" / "us-sox-0003"
+        for name in ("manager.png", "intern.png", "office.png"):
+            path = root / name
+            assert path.is_file(), f"{name} is missing from {root}"
+            with Image.open(path) as image:
+                image.verify()
+            with Image.open(path) as image:
+                width, height = image.size
+            if name == "office.png":
+                assert abs(width / height - 16 / 9) < 0.02, (
+                    f"office.png must be 16:9, got {width}x{height}"
+                )
+            else:
+                assert width == height, f"{name} must be square, got {width}x{height}"
 
 
 class TestColourManagement:
