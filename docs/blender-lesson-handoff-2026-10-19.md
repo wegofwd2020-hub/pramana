@@ -82,7 +82,9 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 1. ~~Fix the picture render, then confirm the colour fix in a fresh frame.~~
    Done 2026-12-24, see "Update" above (`885cdff`).
-2. Check that the manager and intern voices sound right. Swap them in the YAML if not.
+2. ~~Check that the manager and intern voices sound right.~~ Done 2026-12-24:
+   all three preview clips (manager/ryan-high, intern/joe-medium,
+   narrator/lessac-medium) confirmed correct in tone and volume; no swap.
 3. Real artwork: the placeholders are simple drawings. Replace the PNGs in `examples/assets/us-sox-0003/` with real images, keeping the names. The test `test_the_draft_assets_match_the_generator` will then fail by design; loosen it to "files exist and are valid images" if real art is used.
 4. SME and legal review of the US-SOX-0003 script (gate 1). Confirm the §806 wording against `docs/frameworks/framework_sox.md` before approval. Remove `--allow-draft` only after approval.
 5. Quiz (not built). Rule: 5 questions per lesson, pass at 4 of 5, otherwise retake. Open: whether a retake means re-watching the video too.
