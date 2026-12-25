@@ -167,10 +167,27 @@ class TestLayout:
         for upper, lower in pairwise(ordered):
             assert lower.y + lower.h <= upper.y
 
-    def test_text_becomes_a_centred_headline(self) -> None:
-        (prim,) = layout_visual(TextVisual(kind="text", headline="Hello"))
-        assert isinstance(prim, Headline)
-        assert prim.x == CANVAS_W / 2 and prim.y == CANVAS_H / 2
+    def test_text_becomes_a_headline_on_a_centred_plate(self) -> None:
+        plate, headline = layout_visual(TextVisual(kind="text", headline="Hello"))
+        assert isinstance(plate, Box) and plate.label == ""
+        assert isinstance(headline, Headline)
+        assert headline.x == CANVAS_W / 2 and headline.y == CANVAS_H / 2
+        # the plate sits exactly behind the headline, opaque and larger than it
+        assert plate.x < headline.x < plate.x + plate.w
+        assert plate.y < headline.y < plate.y + plate.h
+
+    def test_every_title_fits_the_canvas_and_its_plate(self) -> None:
+        lesson, _ = load_lesson(EXAMPLES / "us-sox-0003.yaml")
+        for scene in lesson.scenes:
+            if not isinstance(scene.visual, TextVisual):
+                continue
+            plate, headline = layout_visual(scene.visual)
+            assert isinstance(plate, Box) and isinstance(headline, Headline)
+            assert plate.x >= 0 and plate.x + plate.w <= CANVAS_W
+            # Bfont's measured worst case is ~0.46 * size per character; the
+            # text must stay inside the plate with room to spare.
+            text_w = len(headline.text) * 0.46 * headline.size
+            assert text_w <= plate.w, f"scene {scene.id} title overflows its plate"
 
     def test_layout_is_deterministic(self) -> None:
         visual = FlowVisual(kind="flow", steps=["a", "b"])
@@ -824,13 +841,33 @@ class TestPictures:
         assert left[0].x < 1.0
         assert right[0].x + right[0].w > CANVAS_W - 1.0
 
-    def test_the_bubble_moves_clear_of_the_portrait(self) -> None:
+    def test_the_bubble_floats_above_the_portrait(self) -> None:
+        from scripts.blender_lesson.primitives import Picture
+
         visual = DialogueVisual(kind="dialogue", speaker="a")
         with_portrait = layout_visual(
             visual, narration="Hi.", speaker_name="A", side=0, portrait="p.png"
         )
         bubble = next(p for p in with_portrait if isinstance(p, Box))
-        assert bubble.x > 3.0  # the portrait ends at 3.0
+        picture = next(p for p in with_portrait if isinstance(p, Picture))
+        # raised clear of the portrait's top edge, and still on the canvas
+        assert bubble.y >= picture.y + picture.h
+        assert bubble.y + bubble.h <= CANVAS_H
+        assert picture.y >= 0
+
+    def test_a_long_bubble_stays_on_canvas_above_its_portrait(self) -> None:
+        from scripts.blender_lesson.primitives import Picture
+
+        visual = DialogueVisual(kind="dialogue", speaker="a")
+        long_line = " ".join(["review"] * 26)  # 160 chars, the spec's ceiling
+        prims = layout_visual(
+            visual, narration=long_line, speaker_name="A", side=1, portrait="p.png"
+        )
+        bubble = next(p for p in prims if isinstance(p, Box))
+        picture = next(p for p in prims if isinstance(p, Picture))
+        assert bubble.y >= picture.y + picture.h
+        assert bubble.y + bubble.h <= CANVAS_H
+        assert bubble.x >= 0 and bubble.x + bubble.w <= CANVAS_W
 
     def test_the_background_is_the_first_primitive_of_every_scene(self, tmp_path: Path) -> None:
         from scripts.blender_lesson.primitives import Picture
@@ -1064,3 +1101,45 @@ class TestTrackedQuiz:
             assert question.citation == "frameworks/framework_sox.md#section-806"
             assert 0 <= question.answer_index < len(question.options)
             assert len(question.options) == 4
+
+
+class TestRoundedBubbles:
+    """Label-less boxes (speech bubbles, title plates) are rounded cards."""
+
+    @staticmethod
+    def _faces(tmp_path: Path) -> dict[str, list[list[int]]]:
+        from scripts.blender_lesson import render_bpy
+
+        bpy = MagicMock()
+        faces: dict[str, list[list[int]]] = {}
+
+        def record(name: str) -> MagicMock:
+            mesh = MagicMock(name=name)
+            mesh.from_pydata.side_effect = lambda _v, _e, f: faces.__setitem__(name, f)
+            return mesh
+
+        bpy.data.meshes.new.side_effect = record
+        job = {
+            "scene_id": 1,
+            "fps": 24,
+            "frames": 10,
+            "frames_dir": str(tmp_path / "frames"),
+            "resolution": [1280, 720],
+            "primitives": [
+                {"type": "box", "x": 1.0, "y": 1.0, "w": 2.0, "h": 1.0, "label": "A"},
+                {"type": "box", "x": 4.0, "y": 1.0, "w": 8.4, "h": 2.75, "label": ""},
+            ],
+        }
+        render_bpy.build_scene(bpy, job)
+        return faces
+
+    def test_a_labelled_box_stays_a_hard_edged_quad(self, tmp_path: Path) -> None:
+        faces = self._faces(tmp_path)
+        (face,) = faces["p000"]
+        assert len(face) == 4
+
+    def test_a_speech_bubble_is_a_rounded_ngon(self, tmp_path: Path) -> None:
+        faces = self._faces(tmp_path)
+        (face,) = faces["p001"]
+        # four corners, six arc segments each: one vertex past every tangent
+        assert len(face) == 4 * (6 + 1)

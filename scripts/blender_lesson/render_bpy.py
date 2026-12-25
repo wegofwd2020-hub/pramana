@@ -16,6 +16,7 @@ no randomness, so the same job always renders the same frames.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -107,6 +108,42 @@ def _quad(
     _link(bpy, obj)
 
 
+def _rounded_quad(
+    bpy: Any,
+    name: str,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    z: float,
+    material: Any,
+    radius: float = 0.22,
+    segments: int = 6,
+) -> None:
+    """A rectangle with rounded corners: one ngon whose edges arc at each corner.
+
+    Used for speech bubbles and title plates, so they read as cards rather
+    than hard-edged slabs.
+    """
+    corners = (
+        (x1 - radius, y0 + radius, -math.pi / 2, 0.0),
+        (x1 - radius, y1 - radius, 0.0, math.pi / 2),
+        (x0 + radius, y1 - radius, math.pi / 2, math.pi),
+        (x0 + radius, y0 + radius, math.pi, 3 * math.pi / 2),
+    )
+    points: list[tuple[float, float, float]] = []
+    for cx, cy, start, end in corners:
+        for step in range(segments + 1):
+            angle = start + (end - start) * step / segments
+            points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle), z))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(points, [], [list(range(len(points)))])
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(material)
+    _link(bpy, obj)
+
+
 def _text(bpy: Any, name: str, text: str, x: float, y: float, size: float, material: Any) -> None:
     curve = bpy.data.curves.new(name, type="FONT")
     curve.body = text
@@ -163,18 +200,17 @@ def _picture(
 def _add_primitive(bpy: Any, index: int, primitive: Primitive, mats: dict[str, Any]) -> None:
     name = f"p{index:03d}"
     if isinstance(primitive, Box):
-        _quad(
-            bpy,
-            name,
-            primitive.x,
-            primitive.y,
-            primitive.x + primitive.w,
-            primitive.y + primitive.h,
-            0.0,
-            mats["box"] if primitive.label else mats["bubble"],
-        )
-        # Speech bubbles are boxes with no label; their text is drawn as headlines.
         if primitive.label:
+            _quad(
+                bpy,
+                name,
+                primitive.x,
+                primitive.y,
+                primitive.x + primitive.w,
+                primitive.y + primitive.h,
+                0.0,
+                mats["box"],
+            )
             _text(
                 bpy,
                 f"{name}-label",
@@ -183,6 +219,19 @@ def _add_primitive(bpy: Any, index: int, primitive: Primitive, mats: dict[str, A
                 primitive.y + primitive.h / 2,
                 LABEL_SIZE,
                 mats["label"],
+            )
+        else:
+            # A box with no label is a speech bubble or title card: rounded,
+            # light fill, so the dark headline text reads against it.
+            _rounded_quad(
+                bpy,
+                name,
+                primitive.x,
+                primitive.y,
+                primitive.x + primitive.w,
+                primitive.y + primitive.h,
+                0.0,
+                mats["bubble"],
             )
     elif isinstance(primitive, Arrow):
         thickness = 0.06

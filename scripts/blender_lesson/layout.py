@@ -40,7 +40,12 @@ BUBBLE_LINE_H = 0.55
 BUBBLE_NAME_H = 0.6
 PORTRAIT_SIZE = 2.6
 PORTRAIT_EDGE = 0.4
-PORTRAIT_GAP = 0.3
+#: Portraits sit low on the frame so the speech bubble can rise above them.
+PORTRAIT_CENTER_Y = 2.7
+#: Clear air between the portrait's top edge and the bubble's bottom edge.
+BUBBLE_LIFT_GAP = 0.25
+#: Highest the bubble's top may reach (keeps a pathological line count on canvas).
+BUBBLE_TOP_LIMIT = CANVAS_H - 0.15
 
 
 def layout_visual(
@@ -65,12 +70,32 @@ def layout_visual(
     if isinstance(visual, RosterVisual):
         return _roster(visual.groups)
     if isinstance(visual, TextVisual):
-        return (Headline(x=CANVAS_W / 2, y=_MID_Y, text=visual.headline, size=0.9),)
+        return _title(visual.headline)
     raise LayoutError(f"no layout for visual {type(visual).__name__}")
 
 
+def _title(headline: str) -> tuple[Primitive, ...]:
+    """A centred title on an opaque plate, so it reads over any background.
+
+    Long headlines shrink to fit: Bfont runs at roughly 0.45 * size per
+    character, so the size is derived from the canvas width first, then the
+    plate is sized around the resulting text.
+    """
+    size = max(0.4, min(0.9, (CANVAS_W - 1.6) / (max(len(headline), 1) * 0.45)))
+    width = min(CANVAS_W - 1.0, len(headline) * 0.45 * size + 0.9)
+    height = size + 0.9
+    return (
+        Box(x=(CANVAS_W - width) / 2, y=_MID_Y - height / 2, w=width, h=height, label=""),
+        Headline(x=CANVAS_W / 2, y=_MID_Y, text=headline, size=size),
+    )
+
+
 def _bubble(text: str, name: str, side: int, portrait: str | None) -> tuple[Primitive, ...]:
-    """A speech bubble: the speaker's name on top, the wrapped line below."""
+    """A speech bubble raised above the speaker's portrait.
+
+    The portrait sits low on its side of the frame; the bubble floats above
+    its top edge, edge-anchored to the same side so the pairing still reads.
+    """
     if not text or not name:
         raise LayoutError("a dialogue bubble needs both a line of text and a speaker name")
     if side not in (0, 1):
@@ -78,24 +103,22 @@ def _bubble(text: str, name: str, side: int, portrait: str | None) -> tuple[Prim
     lines = textwrap.wrap(text, width=BUBBLE_WRAP_CHARS) or [text]
     box_h = BUBBLE_NAME_H + len(lines) * BUBBLE_LINE_H + 0.5
     out: list[Primitive] = []
-    if portrait is None:
-        left = BUBBLE_EDGE if side == 0 else CANVAS_W - BUBBLE_EDGE - BUBBLE_W
-    else:
+    left = BUBBLE_EDGE if side == 0 else CANVAS_W - BUBBLE_EDGE - BUBBLE_W
+    if portrait is not None:
         portrait_x = PORTRAIT_EDGE if side == 0 else CANVAS_W - PORTRAIT_EDGE - PORTRAIT_SIZE
+        portrait_top = PORTRAIT_CENTER_Y + PORTRAIT_SIZE / 2
         out.append(
             Picture(
                 x=portrait_x,
-                y=_MID_Y - PORTRAIT_SIZE / 2,
+                y=PORTRAIT_CENTER_Y - PORTRAIT_SIZE / 2,
                 w=PORTRAIT_SIZE,
                 h=PORTRAIT_SIZE,
                 path=portrait,
             )
         )
-        if side == 0:
-            left = portrait_x + PORTRAIT_SIZE + PORTRAIT_GAP
-        else:
-            left = portrait_x - PORTRAIT_GAP - BUBBLE_W
-    top = _MID_Y + box_h / 2
+        top = min(portrait_top + BUBBLE_LIFT_GAP + box_h, BUBBLE_TOP_LIMIT)
+    else:
+        top = _MID_Y + box_h / 2
     centre_x = left + BUBBLE_W / 2
     out.append(Box(x=left, y=top - box_h, w=BUBBLE_W, h=box_h, label=""))
     out.append(Headline(x=centre_x, y=top - 0.3, text=name, size=0.4))
