@@ -93,13 +93,46 @@ def load_framework_header(repo_root: Path, clause: str) -> tuple[str, FrameworkH
     return key, parse_framework_header(text, source=str(doc_path))
 
 
+def _resolve_render_evidence_dir(out_dir: Path, lesson_id: str) -> Path | None:
+    """Resolve the render output directory for ``lesson_id`` under ``out_dir``.
+
+    The renderer writes to the lowercase spec filename (``us-sox-0003``) while
+    lesson ids are uppercase (``US-SOX-0003``), so resolution is case-tolerant:
+    an exact ``<out_dir>/<lesson_id>`` match wins; otherwise the subdirectories
+    of ``out_dir`` are scanned for casefold matches. Two casefold matches are
+    ambiguous input and raise :class:`LessonRegistryError` naming them rather
+    than guessing. No match yields ``None`` (never rendered).
+    """
+    exact = out_dir / lesson_id
+    if exact.is_dir():
+        return exact
+    if not out_dir.is_dir():
+        return None
+    folded = lesson_id.casefold()
+    matches = sorted(
+        entry for entry in out_dir.iterdir() if entry.is_dir() and entry.name.casefold() == folded
+    )
+    if len(matches) > 1:
+        named = ", ".join(str(match) for match in matches)
+        raise LessonRegistryError(
+            f"{out_dir}: ambiguous render evidence directories for lesson {lesson_id!r}: {named}"
+        )
+    return matches[0] if matches else None
+
+
 def load_render_evidence(out_dir: Path, lesson_id: str) -> RenderEvidence | None:
     """Read ``<out_dir>/<lesson_id>/provenance.json`` render evidence, if rendered.
 
-    A lesson that has never been rendered has no provenance file and yields
-    ``None``; a present-but-unreadable file is a :class:`LessonRegistryError`.
+    The evidence directory is resolved case-tolerantly (see
+    :func:`_resolve_render_evidence_dir`): the renderer's lowercase output
+    directory attaches to the uppercase lesson id. A lesson that has never
+    been rendered has no provenance file and yields ``None``; a
+    present-but-unreadable file is a :class:`LessonRegistryError`.
     """
-    path = out_dir / lesson_id / "provenance.json"
+    evidence_dir = _resolve_render_evidence_dir(out_dir, lesson_id)
+    if evidence_dir is None:
+        return None
+    path = evidence_dir / "provenance.json"
     if not path.exists():
         return None
     try:

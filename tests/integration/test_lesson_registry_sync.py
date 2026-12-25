@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pramana.db.models.lesson import Framework, Lesson
-from pramana.services.lesson_registry import SyncReport, sync_lessons
+from pramana.services.lesson_registry import LessonRegistryError, SyncReport, sync_lessons
 
 pytestmark = pytest.mark.integration
 
@@ -162,6 +162,56 @@ async def test_sync_attaches_render_evidence(
     row = await _lesson(sessions, "US-SOX-0003")
     assert row.video_sha256 == video_sha256
     assert row.rendered_at == rendered_at
+
+
+async def test_sync_attaches_lowercase_render_evidence(
+    sessions: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    # Regression guard for the canonical render layout: the renderer writes
+    # ``out/us-sox-0003/`` (lowercase spec filename) while the lesson id is
+    # ``US-SOX-0003``; the evidence must still attach.
+    async with sessions() as session:
+        await sync_lessons(session, [SPEC_0003], repo_root=REPO_ROOT, out_dir=tmp_path)
+
+    out = tmp_path / "us-sox-0003"
+    out.mkdir(parents=True, exist_ok=True)
+    video_sha256 = "ef" * 32
+    rendered_at = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
+    (out / "provenance.json").write_text(
+        f'{{"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}',
+        encoding="utf-8",
+    )
+
+    async with sessions() as session:
+        report = await sync_lessons(session, [SPEC_0003], repo_root=REPO_ROOT, out_dir=tmp_path)
+    assert report.renders_attached == 1
+
+    row = await _lesson(sessions, "US-SOX-0003")
+    assert row.video_sha256 == video_sha256
+    assert row.rendered_at == rendered_at
+
+
+async def test_sync_rejects_ambiguous_render_dirs(
+    sessions: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    # Two casefold-matching dirs (neither the exact id) are ambiguous input:
+    # sync must fail loudly naming both, never guess which render to attach.
+    first = tmp_path / "US-sox-0003"
+    second = tmp_path / "us-SOX-0003"
+    for rendered in (first, second):
+        rendered.mkdir(parents=True)
+        (rendered / "provenance.json").write_text(
+            '{"video_sha256": "' + "ab" * 32 + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
+            encoding="utf-8",
+        )
+
+    async with sessions() as session:
+        with pytest.raises(LessonRegistryError) as excinfo:
+            await sync_lessons(session, [SPEC_0003], repo_root=REPO_ROOT, out_dir=tmp_path)
+        await session.rollback()
+    message = str(excinfo.value)
+    assert str(first) in message
+    assert str(second) in message
 
 
 async def test_db_refuses_an_approved_lesson_without_an_approver(
