@@ -1,0 +1,125 @@
+# Blender lesson renderer: handoff (2026-10-19)
+
+Resume here. Branch: `feat/blender-lesson-renderer`. PR open: https://github.com/wegofwd2020-hub/pramana/pull/56 — gates 1 and 2 passed; only task 6 (storyboard v2 decision) remains.
+
+## Update (2026-12-24): picture issue fixed
+
+Commit `885cdff` closes the open picture issue below. Root cause: materials
+were lit — emission (the image) plus diffuse and specular under the sun
+(energy 3.0) and white world summed past 1.0. Filmic compressed that (the
+"visible but washed out" earlier frames); the Standard view transform clipped
+it to white, so pictures vanished and boxes/text came out washed. Materials
+are now unlit (black base, emission carries colour/image, specular off),
+so colours render exact — wall (237,233,225) vs source (236,232,224), box
+(112,162,207) vs BOX_RGBA encoded (111,162,206). Fresh 11-scene render of
+US-SOX-0003 verified: office background, portraits, bubbles and dark text all
+correct, `out/us-sox-0003/lesson.mp4` (55 s), `render.log` clean. Pending
+decision 1 is done; the colour fix is confirmed.
+
+
+## Where things stand
+
+Working on vaganam (Ubuntu 24.04, Blender 4.0.2, ffmpeg, Piper).
+
+- Pipeline works end to end: spec, narration, Blender frames, ffmpeg, MP4. A video plays.
+- Dialogue scenes work: speech bubbles, a cast with two voices, and text and audio look right.
+- Pictures (portraits and office background) are coded and the plan contains them (19 picture entries for US-SOX-0003). In the last render, scene 5 showed no portrait and no background. Cause not yet known.
+- Colour: switched to the Standard view transform (`a992399`) to stop the washed-out look. Not yet confirmed in a render.
+
+## Open issue: pictures not visible in the render
+
+Next step, on vaganam, from the repo root:
+
+```bash
+git pull && git log --oneline -1          # expect a992399
+grep -c '"type": "picture"' out/us-sox-0003/work/scene-05/job.json   # expect 2
+~/venvs/lesson/bin/python -m scripts.blender_lesson.cli \
+  scripts/blender_lesson/examples/us-sox-0003.yaml \
+  --out-dir out/us-sox-0003 --blender blender \
+  --python /home/sivam/venvs/piper/bin/python \
+  --piper-model /home/sivam/voices/en_US-lessac-medium.onnx \
+  --voices-dir /home/sivam/voices --allow-draft 2>&1 | tee render.log
+grep -i "image\|picture\|error\|warn" render.log | head -30
+```
+
+- Job file shows 0 pictures: the render used an old job or spec. Re-pull and remove `out/us-sox-0003` before rendering.
+- Job file shows 2 pictures but the frame has none: Blender loads but does not draw them. Look at `render.log`. Likely places: the emissive texture setup in `render_bpy._picture`, or camera clipping for the z = -0.05 layer.
+
+Pictures were visible in an earlier frame (before `a992399`), so the picture code works at least partly.
+
+## Files and where they live
+
+- `scripts/blender_lesson/cli.py`: entry point, exit codes, asset checks, provenance.
+- `scripts/blender_lesson/spec.py`: lesson spec, cast, background, bubble length limit (160).
+- `scripts/blender_lesson/layout.py`: bubble and portrait layout on a 16×9 canvas.
+- `scripts/blender_lesson/primitives.py`: box, arrow, headline, picture (no third-party imports; Blender loads this).
+- `scripts/blender_lesson/render_bpy.py`: runs inside Blender. Standard view transform, emissive pictures, light bubble fill.
+- `scripts/blender_lesson/narrate.py`, `setup_piper.py`: Piper.
+- `scripts/blender_lesson/make_placeholder_assets.py`: generates the placeholder portraits and office (Pillow needed only for this).
+- `scripts/blender_lesson/examples/us-sox-0003.yaml`: DRAFT two-speaker script (manager and intern), 11 scenes.
+- `scripts/blender_lesson/examples/assets/us-sox-0003/`: placeholder PNGs (manager, intern, office).
+- `tests/test_blender_lesson.py`: 103 tests. `tests/test_setup_piper.py`: setup tests. All pass.
+- `docs/blender-lesson-renderer.md`: runbook.
+
+## Environment on vaganam
+
+- Lesson venv: `~/venvs/lesson` (pydantic, pyyaml). Run the CLI with this interpreter, not system `python3`.
+- Piper venv: `~/venvs/piper` (piper-tts).
+- Voices: `~/voices/` holds `en_US-lessac-medium` (narrator), `en_US-ryan-high` (manager) and `en_US-joe-medium` (intern), each as `.onnx` and `.onnx.json`.
+- A stray folder `~/voice` (singular) holds a copy of joe-medium from a typo. Safe to delete.
+
+## Commits on the branch (this session)
+
+- `2d023b6` keep pydantic out of the Blender import path (render_bpy failed inside Blender).
+- `7edb97f` concat list paths relative to the list file.
+- `228a2d1` clear stale frames before each scene renders.
+- `8194488` dialogue scenes with cast voices and speech bubbles.
+- `d255f2c` portraits, office background, picture primitive.
+- `c251ce9` resolve asset paths to absolute.
+- `a992399` Standard view transform.
+
+## Pending decisions and tasks
+
+1. ~~Fix the picture render, then confirm the colour fix in a fresh frame.~~
+   Done 2026-12-24, see "Update" above (`885cdff`).
+2. ~~Check that the manager and intern voices sound right.~~ Done 2026-12-24:
+   all three preview clips (manager/ryan-high, intern/joe-medium,
+   narrator/lessac-medium) confirmed correct in tone and volume; no swap.
+3. ~~Real artwork: the placeholders are simple drawings.~~ Done 2026-12-24:
+   image-model generation was unavailable (empty OpenCode balance), so the
+   Pillow generator itself was upgraded — richer flat-vector portraits and
+   office scene, drawn at 2x for clean edges — and the new PNGs shipped under
+   the same names. The old byte-identity test was replaced (2026-12-24) by
+   "files exist, decode, portraits square, background 16:9". Commissioned
+   artwork can still replace the PNGs later.
+4. ~~SME and legal review of the US-SOX-0003 script (gate 1).~~ Approved
+   2026-12-24 (script, the `#### Section 806` paragraph, and the quiz — all
+   three signed off together). `status: draft` → `status: approved` in the
+   YAML; `--allow-draft` removed from the run command. §806 wording confirmed
+   against `docs/frameworks/framework_sox.md`.
+5. ~~Quiz (not built).~~ Done 2026-12-24: 5 questions, pass at 4 of 5 (80%),
+   generated by the ADR-013 in-process generator from the enriched §806 clause
+   with `frameworks/framework_sox.md#section-806` citations on every item.
+   Artifact: `scripts/blender_lesson/examples/us-sox-0003.quiz.json`
+   (approved; Q1 distractors hardened during review; tracked next to the spec
+   because the render wipes `out/` — copy it into `out/us-sox-0003/` when
+   bundling a deliverable, and a test guards the tracked one). Formal platform ingestion via `create_quiz_draft` still
+   needs an API endpoint — separate work. Retake rule still open: whether a
+   retake re-watches the video (`VIDEO_MIN_WATCH_PCT` already gates first
+   attempt).
+6. Storyboard v2 for US-SOX-0001 (hook, objectives, worked example, recap, quiz), drafted but not built. Waiting on the user's call.
+7. ~~Open the PR for `feat/blender-lesson-renderer`~~ Opened 2026-12-24:
+   https://github.com/wegofwd2020-hub/pramana/pull/56
+8. ~~Gate 2: a human reviews each rendered MP4 against its approved script
+   before publication.~~ Passed 2026-12-25 for US-SOX-0003 ("this looks
+   good"). Two revision rounds happened during the review: (a) titles moved
+   to centred opaque rounded plates with auto-shrink for long headlines,
+   speech bubbles drawn as rounded cards raised clear above the portrait;
+   (b) bubbles compacted (narrower, smaller type, gap 0.25 -> 1.0) since the
+   narration carries the words. Both rounds preview-verified as single frames
+   before re-render; the approved MP4 is `out/us-sox-0003/lesson.mp4` (56 s,
+   11 scenes, provenance status `approved`).
+
+## Resume prompt
+
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md on branch feat/blender-lesson-renderer. Start with the open picture-render issue."

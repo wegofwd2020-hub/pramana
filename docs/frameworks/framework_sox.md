@@ -30,6 +30,17 @@ provision the training requirement flows from.
 
 #### Section 806
 Whistleblower protection for employees who report fraud or securities violations.
+An employer may not discharge, demote, suspend, threaten, harass, or in any other
+manner discriminate against an employee in the terms and conditions of employment
+because the employee lawfully provided information to a Federal regulatory or law
+enforcement agency, to Congress, or to a person with supervisory authority over
+the employee; caused such information to be provided; or assisted an investigation
+into conduct the employee reasonably believes violates the securities laws or any
+Federal law relating to fraud. The employee must file a complaint with the U.S.
+Department of Labor within 180 days of the violation, or of first becoming aware
+of it. Remedies include reinstatement with the same seniority, back pay with
+interest, and compensation for litigation costs and attorney fees.
+(18 U.S.C. § 1514A.)
 
 #### Section 802
 Records retention (7 years) and anti-destruction provisions.

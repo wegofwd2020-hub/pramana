@@ -1,0 +1,60 @@
+{
+  "pass_threshold_pct": 80,
+  "questions": [
+    {
+      "prompt": "Under SOX Section 806, which of the following actions by an employer against a whistleblowing employee is explicitly prohibited?",
+      "options": [
+        "Reassigning the employee to a different geographic location at their own request, with the same pay and title",
+        "Threatening the employee in retaliation for reporting a securities violation",
+        "Placing the employee on a performance improvement plan unrelated to the report",
+        "Reducing the employee's travel budget as part of a company-wide cost review"
+      ],
+      "answer_index": 1,
+      "citation": "frameworks/framework_sox.md#section-806"
+    },
+    {
+      "prompt": "According to SOX Section 806, to whom may an employee lawfully provide information and still be protected from retaliation?",
+      "options": [
+        "A Federal regulatory or law enforcement agency, Congress, or a person with supervisory authority over the employee",
+        "Any member of the public, the media, or a Federal regulatory agency",
+        "Only the U.S. Securities and Exchange Commission or the U.S. Department of Justice",
+        "Only internal compliance officers or the company's board of directors"
+      ],
+      "answer_index": 0,
+      "citation": "frameworks/framework_sox.md#section-806"
+    },
+    {
+      "prompt": "Under SOX Section 806, within how many days of a violation\u2014or of first becoming aware of it\u2014must an employee file a complaint with the U.S. Department of Labor?",
+      "options": [
+        "90 days",
+        "120 days",
+        "180 days",
+        "365 days"
+      ],
+      "answer_index": 2,
+      "citation": "frameworks/framework_sox.md#section-806"
+    },
+    {
+      "prompt": "Which of the following is listed as a remedy available to an employee under SOX Section 806?",
+      "options": [
+        "Punitive damages equal to twice the employee's annual salary",
+        "Reinstatement with the same seniority",
+        "A mandatory promotion to the next job level",
+        "Payment of the employer's legal fees"
+      ],
+      "answer_index": 1,
+      "citation": "frameworks/framework_sox.md#section-806"
+    },
+    {
+      "prompt": "SOX Section 806 protects an employee who assists an investigation into conduct the employee reasonably believes violates which type of law?",
+      "options": [
+        "Any State or Federal law, including environmental and labor regulations",
+        "Only laws specifically enacted by the Securities and Exchange Commission",
+        "The securities laws or any Federal law relating to fraud",
+        "Any law relating to financial reporting, whether State or Federal"
+      ],
+      "answer_index": 2,
+      "citation": "frameworks/framework_sox.md#section-806"
+    }
+  ]
+}
