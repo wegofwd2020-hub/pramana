@@ -24,7 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 MAX_NARRATION_CHARS = 400
 MAX_LABEL_CHARS = 40
-#: A speech bubble holds about five wrapped lines; longer text overflows the frame.
+#: A speech bubble holds about six wrapped lines at the layout's wrap width;
+#: longer text overflows the frame.
 MAX_BUBBLE_CHARS = 160
 #: The layout puts the first speaker on the left and the second on the right.
 MAX_CAST = 2

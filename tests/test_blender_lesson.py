@@ -34,7 +34,7 @@ from scripts.blender_lesson.assemble import (
     format_srt_time,
     run_tool,
 )
-from scripts.blender_lesson.layout import layout_visual
+from scripts.blender_lesson.layout import BUBBLE_WRAP_CHARS, layout_visual
 from scripts.blender_lesson.narrate import NarrationError, build_piper_cmd, probe_duration
 from scripts.blender_lesson.plan import estimate_duration, plan_jobs, timeline
 from scripts.blender_lesson.primitives import (
@@ -753,7 +753,7 @@ class TestDialogueLayout:
     def test_every_wrapped_line_fits_the_bubble(self) -> None:
         long = " ".join(["needs-careful-review"] * 8)
         lines = [p.text for p in self._bubble(0, text=long) if isinstance(p, Headline)][1:]
-        assert max(len(line) for line in lines) <= 36
+        assert max(len(line) for line in lines) <= BUBBLE_WRAP_CHARS
 
     def test_a_bubble_without_text_or_name_is_a_layout_error(self) -> None:
         with pytest.raises(LayoutError, match="needs both"):

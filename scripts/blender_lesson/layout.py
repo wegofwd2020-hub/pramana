@@ -33,17 +33,19 @@ from scripts.blender_lesson.spec import (
 
 _MARGIN = 1.0
 _MID_Y = CANVAS_H / 2
-BUBBLE_W = 8.4
+BUBBLE_W = 6.4
 BUBBLE_EDGE = 0.9
-BUBBLE_WRAP_CHARS = 36
-BUBBLE_LINE_H = 0.55
-BUBBLE_NAME_H = 0.6
+BUBBLE_WRAP_CHARS = 28
+BUBBLE_LINE_H = 0.44
+BUBBLE_NAME_H = 0.5
 PORTRAIT_SIZE = 2.6
 PORTRAIT_EDGE = 0.4
 #: Portraits sit low on the frame so the speech bubble can rise above them.
 PORTRAIT_CENTER_Y = 2.7
 #: Clear air between the portrait's top edge and the bubble's bottom edge.
-BUBBLE_LIFT_GAP = 0.25
+#: The narration carries the words, so the bubble is a compact cue that floats
+#: well clear of the speaker rather than hugging them.
+BUBBLE_LIFT_GAP = 1.0
 #: Highest the bubble's top may reach (keeps a pathological line count on canvas).
 BUBBLE_TOP_LIMIT = CANVAS_H - 0.15
 
@@ -101,7 +103,7 @@ def _bubble(text: str, name: str, side: int, portrait: str | None) -> tuple[Prim
     if side not in (0, 1):
         raise LayoutError(f"bubble side must be 0 (left) or 1 (right), got {side}")
     lines = textwrap.wrap(text, width=BUBBLE_WRAP_CHARS) or [text]
-    box_h = BUBBLE_NAME_H + len(lines) * BUBBLE_LINE_H + 0.5
+    box_h = BUBBLE_NAME_H + len(lines) * BUBBLE_LINE_H + 0.45
     out: list[Primitive] = []
     left = BUBBLE_EDGE if side == 0 else CANVAS_W - BUBBLE_EDGE - BUBBLE_W
     if portrait is not None:
@@ -121,15 +123,15 @@ def _bubble(text: str, name: str, side: int, portrait: str | None) -> tuple[Prim
         top = _MID_Y + box_h / 2
     centre_x = left + BUBBLE_W / 2
     out.append(Box(x=left, y=top - box_h, w=BUBBLE_W, h=box_h, label=""))
-    out.append(Headline(x=centre_x, y=top - 0.3, text=name, size=0.4))
-    first_line_y = top - BUBBLE_NAME_H - 0.25 - BUBBLE_LINE_H / 2
+    out.append(Headline(x=centre_x, y=top - 0.28, text=name, size=0.32))
+    first_line_y = top - BUBBLE_NAME_H - 0.2 - BUBBLE_LINE_H / 2
     for index, line in enumerate(lines):
         out.append(
             Headline(
                 x=centre_x,
                 y=first_line_y - index * BUBBLE_LINE_H,
                 text=line,
-                size=0.34,
+                size=0.26,
             )
         )
     return tuple(out)
