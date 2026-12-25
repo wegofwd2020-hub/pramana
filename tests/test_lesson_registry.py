@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,9 @@ import pytest
 from pramana.services.lesson_registry import (
     FrameworkHeader,
     LessonRegistryError,
+    RenderEvidence,
     framework_key,
+    load_render_evidence,
     parse_framework_header,
 )
 
@@ -40,3 +43,28 @@ def test_a_header_missing_a_required_key_is_reported(tmp_path: Path) -> None:
     )
     with pytest.raises(LessonRegistryError, match=r"framework_x\.md"):
         parse_framework_header(doc.read_text(encoding="utf-8"), source=str(doc))
+
+
+def test_no_provenance_means_no_render_evidence(tmp_path: Path) -> None:
+    assert load_render_evidence(tmp_path, "US-SOX-0003") is None
+
+
+def test_render_evidence_reads_hash_and_timestamp(tmp_path: Path) -> None:
+    out = tmp_path / "US-SOX-0003"
+    out.mkdir()
+    (out / "provenance.json").write_text(
+        '{"video_sha256": "' + "ab" * 32 + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
+        encoding="utf-8",
+    )
+    evidence = load_render_evidence(tmp_path, "US-SOX-0003")
+    assert evidence == RenderEvidence(
+        video_sha256="ab" * 32, rendered_at=datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
+    )
+
+
+def test_corrupt_provenance_is_reported(tmp_path: Path) -> None:
+    out = tmp_path / "X"
+    out.mkdir()
+    (out / "provenance.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(LessonRegistryError, match="provenance"):
+        load_render_evidence(tmp_path, "X")
