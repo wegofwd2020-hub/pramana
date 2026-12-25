@@ -16,6 +16,7 @@ Errors surface as :class:`SpecError` with a message a human can act on.
 from __future__ import annotations
 
 import hashlib
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -130,6 +131,10 @@ class Lesson(_Strict):
     id: str = Field(pattern=r"^[A-Za-z0-9._-]+$")
     title: str = Field(min_length=1, max_length=120)
     clause: str = Field(min_length=1, description="Framework anchor the lesson teaches")
+    version: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}\.\d+$")
+    owner: str = Field(min_length=1, max_length=120)
+    approved_by: str | None = Field(default=None, min_length=1, max_length=120)
+    approved_on: date | None = None
     status: Literal["draft", "approved"] = "draft"
     cast: list[Speaker] = Field(default_factory=list, max_length=MAX_CAST)
     background: str | None = Field(default=None, min_length=1, max_length=200)
@@ -139,6 +144,16 @@ class Lesson(_Strict):
     @classmethod
     def _background_is_relative(cls, value: str | None) -> str | None:
         return _relative_asset_path(value)
+
+    @model_validator(mode="after")
+    def _approval_matches_status(self) -> Lesson:
+        if self.status == "approved" and (self.approved_by is None or self.approved_on is None):
+            raise ValueError("an approved lesson records approved_by and approved_on")
+        if self.status == "draft" and (
+            self.approved_by is not None or self.approved_on is not None
+        ):
+            raise ValueError("a draft lesson cannot record approval")
+        return self
 
     @model_validator(mode="after")
     def _dialogue_refers_to_the_cast(self) -> Lesson:
