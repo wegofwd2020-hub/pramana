@@ -41,6 +41,7 @@ from pramana.db.models.identity import (
     UserStatus,
     UserType,
 )
+from pramana.db.models.lesson import Framework, Lesson
 
 __all__ = [  # noqa: RUF022 - grouped by domain, not alphabetical
     # Identity
@@ -76,4 +77,7 @@ __all__ = [  # noqa: RUF022 - grouped by domain, not alphabetical
     "PlaySession",
     "ConsumerAttempt",
     "ConsumerAttemptAnswer",
+    # Lesson registry
+    "Framework",
+    "Lesson",
 ]
