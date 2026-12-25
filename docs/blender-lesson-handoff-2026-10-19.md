@@ -20,6 +20,44 @@ correct, `out/us-sox-0003/lesson.mp4` (55 s), `render.log` clean. Pending
 decision 1 is done; the colour fix is confirmed.
 
 
+## Update (2026-12-25): lesson metadata registry
+
+Branch `feat/lesson-metadata-registry` (commits `6b9581e`..`97675cc`, plus
+this handoff update) adds governance metadata end to end:
+
+- Specs now require `version` (`YYYY-MM-DD.N`) and `owner`; `approved_by` /
+  `approved_on` are required iff `status: approved` and refused for drafts
+  (pydantic at load, DB CHECK at insert). US-SOX-0003 is `2026-12-25.1`,
+  approved by Kaundinya Labs LLC on 2026-12-24; US-SOX-0001 is a draft at
+  the same version/owner with no approval fields.
+- `provenance.json` written at render time carries `version`, `owner`,
+  `approved_by`, `approved_on`, `rendered_at` alongside `status` and
+  `video_sha256`. Verified on the 2026-12-25 re-render of US-SOX-0003
+  (clean log, `lesson.mp4` written; tracked quiz copy restored to
+  `out/us-sox-0003/quiz.json` afterwards).
+- Framework docs (`docs/frameworks/*.md`) carry a bold header
+  (Framework / Citation / Jurisdiction / Source) that is the single
+  source for law metadata; lessons reference it via their `clause` path.
+- Migration `0014_lesson_registry` adds `framework` and `lesson` tables.
+- `python -m pramana.cli lessons sync` (from repo root, with
+  `DATABASE_URL` set) upserts specs + headers and attaches render
+  evidence from `out/<lesson-id>/provenance.json` when present.
+
+Populate check (2026-12-25, embedded local Postgres, `alembic upgrade
+head` then sync): 1 framework row (`sox`), 2 lesson rows
+(US-SOX-0001 draft, no render evidence; US-SOX-0003 approved). A second
+sync was a no-op for row counts. One defect surfaced, still open:
+evidence attach looks for `out/US-SOX-0003/provenance.json` (lesson-id
+case), while renders use the lowercase `--out-dir out/us-sox-0003`, so
+the default sync attached 0 renders (`video_sha256` null) despite a
+valid provenance file. With the provenance reachable under the
+lesson-id path, the same sync attached it (`renders_attached=1`,
+DB `video_sha256` matching provenance). Follow-up: make the evidence
+lookup case-insensitive (or render to `out/US-SOX-0003`) and add a
+lowercase-out-dir regression test. Note the local populate above was
+against a throwaway embedded Postgres, not a persistent database.
+
+
 ## Where things stand
 
 Working on vaganam (Ubuntu 24.04, Blender 4.0.2, ffmpeg, Piper).
@@ -125,4 +163,4 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Resume prompt
 
-"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md on branch feat/blender-lesson-renderer. Start with the open picture-render issue."
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. The lesson metadata registry has landed on branch feat/lesson-metadata-registry; next decisions are task 6 (storyboard v2 for US-SOX-0001, still paused) and the lowercase-out-dir render-evidence attach fix noted in the 2026-12-25 update."

@@ -1,7 +1,10 @@
 # Framework Reference: SOX (Sarbanes-Oxley Act)
 
 **Status:** ✅ In scope for v1
+**Framework:** Sarbanes-Oxley Act of 2002
+**Citation:** Public Law 107-204
 **Jurisdiction:** United States
+**Source:** https://www.congress.gov/bill/107th-congress/house-bill/3763
 **Primary regulator:** Securities and Exchange Commission (SEC), Public Company Accounting Oversight Board (PCAOB)
 
 > ⚠️ **Disclaimer:** This is an engineering reference, not legal advice. Confirm framework interpretation with John Thomas Corporate's compliance counsel and external SOX auditor before treating any of this as binding.
