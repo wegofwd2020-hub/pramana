@@ -75,11 +75,38 @@ async def test_sync_is_idempotent(
     sessions: async_sessionmaker[AsyncSession], tmp_path: Path
 ) -> None:
     specs = [SPEC_0003, SPEC_0001]
-    async with sessions() as session:
-        await sync_lessons(session, specs, repo_root=REPO_ROOT, out_dir=tmp_path)
 
+    # First sync attaches render evidence for US-SOX-0003.
+    video_sha256 = "cd" * 32
+    rendered_at = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
+    rendered_out = tmp_path / "rendered"
+    (rendered_out / "US-SOX-0003").mkdir(parents=True)
+    (rendered_out / "US-SOX-0003" / "provenance.json").write_text(
+        f'{{"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}',
+        encoding="utf-8",
+    )
     async with sessions() as session:
-        second = await sync_lessons(session, specs, repo_root=REPO_ROOT, out_dir=tmp_path)
+        await sync_lessons(session, specs, repo_root=REPO_ROOT, out_dir=rendered_out)
+
+    before = await _lesson(sessions, "US-SOX-0003")
+    assert before.video_sha256 == video_sha256
+    assert before.rendered_at == rendered_at
+    snapshot = (
+        before.title,
+        before.owner,
+        before.status,
+        before.approved_by,
+        before.approved_on,
+        before.video_sha256,
+        before.rendered_at,
+    )
+
+    # Second sync runs with no render present (empty out_dir): it must not
+    # duplicate rows, drift field values, or lose the attached evidence.
+    empty_out = tmp_path / "empty"
+    empty_out.mkdir()
+    async with sessions() as session:
+        second = await sync_lessons(session, specs, repo_root=REPO_ROOT, out_dir=empty_out)
     assert second.lessons_created == 0
     assert second.renders_attached == 0
 
@@ -87,11 +114,30 @@ async def test_sync_is_idempotent(
         framework_count = (
             await session.execute(select(func.count()).select_from(Framework))
         ).scalar_one()
-        lesson_count = (
-            await session.execute(select(func.count()).select_from(Lesson))
-        ).scalar_one()
+        keys = (
+            await session.execute(
+                select(Lesson.lesson_key, Lesson.version).order_by(Lesson.lesson_key)
+            )
+        ).all()
     assert framework_count == 1
-    assert lesson_count == 2
+    assert set(keys) == {
+        ("US-SOX-0001", "2026-12-25.1"),
+        ("US-SOX-0003", "2026-12-25.1"),
+    }
+    assert len(keys) == 2
+
+    after = await _lesson(sessions, "US-SOX-0003")
+    assert after.video_sha256 == video_sha256
+    assert after.rendered_at == rendered_at
+    assert (
+        after.title,
+        after.owner,
+        after.status,
+        after.approved_by,
+        after.approved_on,
+        after.video_sha256,
+        after.rendered_at,
+    ) == snapshot
 
 
 async def test_sync_attaches_render_evidence(
