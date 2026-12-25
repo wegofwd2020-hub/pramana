@@ -17,7 +17,7 @@ import struct
 import subprocess
 import sys
 import zlib
-from datetime import date
+from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, ClassVar
@@ -574,6 +574,13 @@ class TestCli:
         assert len(prov["spec_sha256"]) == 64
         assert len(prov["video_sha256"]) == 64
         assert set(prov["scene_durations_s"]) == {"1", "2", "3", "4"}
+
+        assert prov["version"] == "2026-01-02.1"
+        assert prov["owner"] == "Tester"
+        assert prov["approved_by"] == "Tester"
+        assert prov["approved_on"] == "2026-01-02"
+        rendered_at = datetime.fromisoformat(prov["rendered_at"])
+        assert rendered_at.tzinfo is not None
 
     @needs_ffmpeg
     def test_a_blender_failure_exits_with_the_render_code(
