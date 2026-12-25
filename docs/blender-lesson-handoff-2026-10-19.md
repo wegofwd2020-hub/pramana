@@ -1,6 +1,9 @@
 # Blender lesson renderer: handoff (2026-10-19)
 
-Resume here. Branch: `feat/blender-lesson-renderer`. PR open: https://github.com/wegofwd2020-hub/pramana/pull/56 — gates 1 and 2 passed; only task 6 (storyboard v2 decision) remains.
+Resume here. Branch: `main` (the work branch `feat/blender-lesson-renderer`
+was merged as https://github.com/wegofwd2020-hub/pramana/pull/56,
+commit `b4aa3c5`, 2026-12-25 — gates 1 and 2 passed; only task 6
+(storyboard v2 decision) remains).
 
 ## Update (2026-12-24): picture issue fixed
 
