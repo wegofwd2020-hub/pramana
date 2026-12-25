@@ -1,6 +1,6 @@
 # Blender lesson renderer: handoff (2026-10-19)
 
-Resume here. Branch: `feat/blender-lesson-renderer`. PR open: https://github.com/wegofwd2020-hub/pramana/pull/56
+Resume here. Branch: `feat/blender-lesson-renderer`. PR open: https://github.com/wegofwd2020-hub/pramana/pull/56 — gates 1 and 2 passed; only task 6 (storyboard v2 decision) remains.
 
 ## Update (2026-12-24): picture issue fixed
 
@@ -110,7 +110,15 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 6. Storyboard v2 for US-SOX-0001 (hook, objectives, worked example, recap, quiz), drafted but not built. Waiting on the user's call.
 7. ~~Open the PR for `feat/blender-lesson-renderer`~~ Opened 2026-12-24:
    https://github.com/wegofwd2020-hub/pramana/pull/56
-8. Gate 2: a human reviews each rendered MP4 against its approved script before publication.
+8. ~~Gate 2: a human reviews each rendered MP4 against its approved script
+   before publication.~~ Passed 2026-12-25 for US-SOX-0003 ("this looks
+   good"). Two revision rounds happened during the review: (a) titles moved
+   to centred opaque rounded plates with auto-shrink for long headlines,
+   speech bubbles drawn as rounded cards raised clear above the portrait;
+   (b) bubbles compacted (narrower, smaller type, gap 0.25 -> 1.0) since the
+   narration carries the words. Both rounds preview-verified as single frames
+   before re-render; the approved MP4 is `out/us-sox-0003/lesson.mp4` (56 s,
+   11 scenes, provenance status `approved`).
 
 ## Resume prompt
 
