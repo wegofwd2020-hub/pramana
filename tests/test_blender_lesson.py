@@ -1041,3 +1041,26 @@ class TestUnlitMaterials:
         # the image feeds emission, never the light-dependent base colour
         links = created["p001-mat"].node_tree.links.new.call_args_list
         assert any(dst is picture.inputs["Emission Color"] for _, dst in (c.args for c in links))
+
+
+class TestTrackedQuiz:
+    """The approved quiz sits next to the spec so renders can't wipe it."""
+
+    PATH = EXAMPLES / "us-sox-0003.quiz.json"
+
+    def test_the_tracked_quiz_is_schema_valid(self) -> None:
+        from pramana.domain.content_generation import validate_quiz
+
+        quiz = validate_quiz(self.PATH.read_text(encoding="utf-8"))
+        # The handoff rule: 5 questions, pass at 4 of 5.
+        assert len(quiz.questions) == 5
+        assert quiz.pass_threshold_pct == 80
+
+    def test_every_question_cites_the_section_and_answers_in_range(self) -> None:
+        from pramana.domain.content_generation import validate_quiz
+
+        quiz = validate_quiz(self.PATH.read_text(encoding="utf-8"))
+        for question in quiz.questions:
+            assert question.citation == "frameworks/framework_sox.md#section-806"
+            assert 0 <= question.answer_index < len(question.options)
+            assert len(question.options) == 4

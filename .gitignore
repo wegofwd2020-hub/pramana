@@ -18,3 +18,8 @@ venv/
 
 # Generated lesson renders (regenerable; too large to track)
 out/
+render.log
+
+# CI installs with pip (pip install -e '.[dev]'); a uv lockfile here would
+# only drift from what CI actually runs. Local uv sync regenerates it.
+uv.lock
