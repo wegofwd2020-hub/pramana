@@ -896,6 +896,17 @@ class TestDialoguePlanAndVoices:
         assert code == cli.EXIT_OK
         assert '"lesson": "US-SOX-0003"' in capsys.readouterr().out
 
+    def test_the_us_sox_0001_dry_run_exits_ok(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        # The dry run still runs _missing_assets, so this also proves the
+        # spec's background line resolves to a generated PNG on disk.
+        code = cli.main(
+            [str(EXAMPLES / "us-sox-0001.yaml"), "--out-dir", str(tmp_path / "out"), "--dry-run"]
+        )
+        assert code == cli.EXIT_OK
+        assert '"lesson": "US-SOX-0001"' in capsys.readouterr().out
+
 
 # ------------------------------------------------------------ pictures
 
