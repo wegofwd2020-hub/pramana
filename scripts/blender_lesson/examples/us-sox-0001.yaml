@@ -1,32 +1,76 @@
 # US-SOX-0001 — §404 ICFR awareness, drawn from
-# docs/frameworks/framework_sox.md#section-404. Approved at gate 1 on 2026-12-26
+# docs/frameworks/framework_sox.md#section-404. Storyboard v2 (hook, objectives,
+# worked example, recap, quiz) approved at gate 1 on 2026-12-26
 # (approved_by/approved_on below); a draft would need --allow-draft to render.
 id: US-SOX-0001
 title: "§404 internal-controls (ICFR) awareness"
 clause: "docs/frameworks/framework_sox.md#section-404"
 background: assets/us-sox-0001/office.png
-version: "2026-12-25.1"
+version: "2026-12-26.1"
 owner: "Kaundinya Labs LLC"
 status: approved
 approved_by: "Kaundinya Labs LLC"
 approved_on: 2026-12-26
+cast:
+  - id: manager
+    name: "Manager"
+    voice: en_US-ryan-high
+    portrait: assets/us-sox-0001/manager.png
+  - id: intern
+    name: "Intern"
+    voice: en_US-joe-medium
+    portrait: assets/us-sox-0001/intern.png
 scenes:
+  # Beat 1 — hook: a real control failure, then what §404 is about.
   - id: 1
+    narration: "Our vendor approvals went out last quarter without a second signature. Nobody caught it for a month."
+    visual: { kind: dialogue, speaker: intern }
+  - id: 2
+    narration: "That is exactly what Section 404 exists to prevent: management must assess internal control over financial reporting."
+    visual: { kind: dialogue, speaker: manager }
+  - id: 3
     narration: "Section 404 requires management to assess internal control over financial reporting."
     visual: { kind: text, headline: "Section 404: internal control" }
-  - id: 2
+  # Beat 2 — objectives.
+  - id: 4
+    narration: "In this lesson: what Section 404 requires, the four-step control cycle, and the evidence you produce every year."
+    visual:
+      kind: checklist
+      items: ["What Section 404 requires", "The four-step control cycle", "Your evidence, every year"]
+  # Beat 3 — core content, then the worked example.
+  - id: 5
     narration: "Management designs the controls, tests them, reports any deficiencies, and assesses the result."
     visual:
       kind: flow
       steps: ["Design controls", "Test controls", "Report deficiencies", "Assess"]
-  - id: 3
+  - id: 6
     narration: "Staff in finance, IT and internal audit must be trained on these controls."
     visual: { kind: roster, groups: ["Finance", "IT", "Internal audit"] }
-  - id: 4
+  - id: 7
+    narration: "I own the vendor-onboarding check. What does testing it actually mean?"
+    visual: { kind: dialogue, speaker: intern }
+  - id: 8
+    narration: "Each quarter, pull ten approvals, confirm both signatures, and log the result. A miss goes on the deficiency list."
+    visual: { kind: dialogue, speaker: manager }
+  - id: 9
+    narration: "And if a control does fail?"
+    visual: { kind: dialogue, speaker: intern }
+  - id: 10
+    narration: "You report it, management assesses the impact, and the fix is tracked until it is closed."
+    visual: { kind: dialogue, speaker: manager }
+  - id: 11
     narration: "Each in-scope person completes the course, passes the quiz, and repeats it every year."
     visual:
       kind: checklist
       items: ["Know the controls you own", "Report suspected fraud", "Complete this course yearly"]
-  - id: 5
+  - id: 12
     narration: "Completion is recorded in a tamper-evident audit trail, ready for the external auditor."
     visual: { kind: text, headline: "Evidence: who, when, which version" }
+  # Beat 4 — recap.
+  - id: 13
+    narration: "Design the controls, test them, report deficiencies, assess the result — then keep the evidence."
+    visual: { kind: text, headline: "Design. Test. Report. Assess. Prove it." }
+  # Beat 5 — quiz handoff (questions live in us-sox-0001.quiz.json).
+  - id: 14
+    narration: "Now take the five-question quiz. You need four correct to pass."
+    visual: { kind: text, headline: "Next: five-question quiz" }

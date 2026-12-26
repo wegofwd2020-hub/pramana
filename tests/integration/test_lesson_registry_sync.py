@@ -74,7 +74,7 @@ async def test_sync_registers_the_framework_and_both_example_specs(
         assert approved.framework_id == framework.id
 
         second = await _lesson(sessions, "US-SOX-0001")
-        assert second.version == "2026-12-25.1"
+        assert second.version == "2026-12-26.1"
         assert second.status == "approved"
         assert second.approved_by == "Kaundinya Labs LLC"
         assert second.approved_on == date(2026, 12, 26)
@@ -129,7 +129,7 @@ async def test_sync_is_idempotent(
         ).all()
     assert framework_count == 1
     assert set(keys) == {
-        ("US-SOX-0001", "2026-12-25.1"),
+        ("US-SOX-0001", "2026-12-26.1"),
         ("US-SOX-0003", "2026-12-25.1"),
     }
     assert len(keys) == 2

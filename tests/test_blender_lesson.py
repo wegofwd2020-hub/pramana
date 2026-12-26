@@ -183,7 +183,7 @@ class TestLessonMetadata:
         assert approved.approved_on == date(2026, 12, 24)
         approved_0001, _ = load_lesson(EXAMPLES / "us-sox-0001.yaml")
         assert approved_0001.status == "approved"
-        assert approved_0001.version == "2026-12-25.1"
+        assert approved_0001.version == "2026-12-26.1"
         assert approved_0001.owner == "Kaundinya Labs LLC"
         assert approved_0001.approved_by == "Kaundinya Labs LLC"
         assert approved_0001.approved_on == date(2026, 12, 26)
@@ -1208,6 +1208,17 @@ class TestTrackedQuiz:
         quiz = validate_quiz(self.PATH.read_text(encoding="utf-8"))
         for question in quiz.questions:
             assert question.citation == "frameworks/framework_sox.md#section-806"
+            assert 0 <= question.answer_index < len(question.options)
+            assert len(question.options) == 4
+
+    def test_the_us_sox_0001_quiz_is_schema_valid(self) -> None:
+        from pramana.domain.content_generation import validate_quiz
+
+        quiz = validate_quiz((EXAMPLES / "us-sox-0001.quiz.json").read_text(encoding="utf-8"))
+        assert len(quiz.questions) == 5
+        assert quiz.pass_threshold_pct == 80
+        for question in quiz.questions:
+            assert question.citation == "frameworks/framework_sox.md#section-404"
             assert 0 <= question.answer_index < len(question.options)
             assert len(question.options) == 4
 
