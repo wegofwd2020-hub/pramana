@@ -65,9 +65,18 @@ integration level (`test_sync_attaches_lowercase_render_evidence` in
 (`eddc3db`) also made sync cross-check provenance identity (`lesson`
 and `spec_sha256`, when present) against the current spec before
 attaching evidence, and made the sync CLI exit 1 when `--spec-dir`
-contains no lesson specs. Note the local populate above was against a
-throwaway embedded Postgres, not a persistent database; registry
-population against a real `DATABASE_URL` is still to be done at deploy.
+contains no lesson specs. The local populate above was against a
+throwaway embedded Postgres; on 2026-12-26 the registry was populated
+against the real deploy database — migration `0014` applied by the
+deploy's migrate one-shot (exit 0, api healthy), `lessons sync` run in
+the api container (1 framework `sox`, 2 lessons), and US-SOX-0003's
+render evidence attached from a fresh render
+(`video_sha256=bb6ba2c1741f57ce6ff8985fb7c686b1ab11cd5cde8e83ad5469c165451a80ca`,
+`rendered_at=2026-12-26T15:49:44+00:00`). Note the api container's
+`/app` is not volume-mounted for `out/`, so the provenance file was
+copied in once; the attached values persist in the DB across container
+recreates, but a future re-sync on a fresh container finds no evidence
+file and leaves them in place (missing evidence never clears rows).
 
 
 ## Where things stand
@@ -175,4 +184,4 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Resume prompt
 
-"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. The lesson metadata registry is on branch feat/lesson-metadata-registry (PR #57); the lowercase-out-dir render-evidence fix has shipped (521da47) and the final fix wave (eddc3db) is in. Next steps: merge PR #57, then deploy (alembic upgrade head 0014_lesson_registry) and run lessons sync against the real DATABASE_URL; task 6 (storyboard v2 for US-SOX-0001) remains paused pending the user's call."
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. The lesson metadata registry is complete and live: PR #57 merged to main (0019c2d), deployed (migration 0014 applied, api healthy), and populated against the real DATABASE_URL — framework `sox`, US-SOX-0001 draft, US-SOX-0003 approved with render evidence attached (video_sha256 bb6ba2c1…, sync verified idempotent). Next steps: task 6 (storyboard v2 for US-SOX-0001) remains paused pending the user's call."
