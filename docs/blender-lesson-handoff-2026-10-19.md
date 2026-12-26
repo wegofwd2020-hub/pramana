@@ -22,7 +22,7 @@ decision 1 is done; the colour fix is confirmed.
 
 ## Update (2026-12-25): lesson metadata registry
 
-Branch `feat/lesson-metadata-registry` (commits `6b9581e`..`97675cc`, plus
+Branch `feat/lesson-metadata-registry` (commits `6b9581e`..`eddc3db`, plus
 this handoff update) adds governance metadata end to end:
 
 - Specs now require `version` (`YYYY-MM-DD.N`) and `owner`; `approved_by` /
@@ -46,16 +46,28 @@ this handoff update) adds governance metadata end to end:
 Populate check (2026-12-25, embedded local Postgres, `alembic upgrade
 head` then sync): 1 framework row (`sox`), 2 lesson rows
 (US-SOX-0001 draft, no render evidence; US-SOX-0003 approved). A second
-sync was a no-op for row counts. One defect surfaced, still open:
-evidence attach looks for `out/US-SOX-0003/provenance.json` (lesson-id
-case), while renders use the lowercase `--out-dir out/us-sox-0003`, so
-the default sync attached 0 renders (`video_sha256` null) despite a
-valid provenance file. With the provenance reachable under the
-lesson-id path, the same sync attached it (`renders_attached=1`,
-DB `video_sha256` matching provenance). Follow-up: make the evidence
-lookup case-insensitive (or render to `out/US-SOX-0003`) and add a
-lowercase-out-dir regression test. Note the local populate above was
-against a throwaway embedded Postgres, not a persistent database.
+sync was a no-op for row counts. One defect surfaced during that check
+and is now resolved: evidence attach looked for
+`out/US-SOX-0003/provenance.json` (lesson-id case), while renders use
+the lowercase `--out-dir out/us-sox-0003`, so the default sync that day
+attached 0 renders (`video_sha256` null) despite a provenance file
+being present. With the provenance reachable under the lesson-id path,
+the same sync attached it (`renders_attached=1`, DB `video_sha256`
+matching provenance), which isolated the cause to directory-name case.
+Fixed in `521da47` (`lesson registry: resolve render evidence dirs
+case-insensitively`): `load_render_evidence` resolves the render
+directory case-insensitively (exact lesson-id directory wins; more
+than one casefold match raises `LessonRegistryError` naming the
+candidates rather than guessing). Regression tests cover the real
+lowercase layout at unit level (`tests/test_lesson_registry.py`) and
+integration level (`test_sync_attaches_lowercase_render_evidence` in
+`tests/integration/test_lesson_registry_sync.py`). A final fix wave
+(`eddc3db`) also made sync cross-check provenance identity (`lesson`
+and `spec_sha256`, when present) against the current spec before
+attaching evidence, and made the sync CLI exit 1 when `--spec-dir`
+contains no lesson specs. Note the local populate above was against a
+throwaway embedded Postgres, not a persistent database; registry
+population against a real `DATABASE_URL` is still to be done at deploy.
 
 
 ## Where things stand
@@ -163,4 +175,4 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Resume prompt
 
-"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. The lesson metadata registry has landed on branch feat/lesson-metadata-registry; next decisions are task 6 (storyboard v2 for US-SOX-0001, still paused) and the lowercase-out-dir render-evidence attach fix noted in the 2026-12-25 update."
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. The lesson metadata registry is on branch feat/lesson-metadata-registry (PR #57); the lowercase-out-dir render-evidence fix has shipped (521da47) and the final fix wave (eddc3db) is in. Next steps: merge PR #57, then deploy (alembic upgrade head 0014_lesson_registry) and run lessons sync against the real DATABASE_URL; task 6 (storyboard v2 for US-SOX-0001) remains paused pending the user's call."
