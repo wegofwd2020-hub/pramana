@@ -199,6 +199,43 @@ class TestLayout:
         assert [b.label for b in boxes] == ["A", "B", "C"]
         assert len(arrows) == 2
 
+    def test_flow_labels_wrap_to_the_box_width(self) -> None:
+        prims = layout_visual(
+            FlowVisual(
+                kind="flow",
+                steps=["Design controls", "Test controls", "Report deficiencies", "Assess"],
+            )
+        )
+        boxes = [p for p in prims if isinstance(p, Box)]
+        long_label = next(b for b in boxes if b.label.startswith("Report"))
+        assert "\n" in long_label.label, "a label wider than its box must wrap"
+        for box in boxes:
+            lines = box.label.split("\n")
+            assert len(lines) <= 3, f"{box.label!r} needs more lines than the box is tall"
+            for line in lines:
+                # Same Bfont width heuristic as _title: 0.45 * size per char.
+                assert len(line) * 0.45 * box.label_size <= box.w + 1e-9, (
+                    f"{line!r} overflows a {box.w}-unit box at size {box.label_size}"
+                )
+            assert box.label_size in (0.42, 0.26)
+
+    def test_short_flow_labels_stay_single_line(self) -> None:
+        prims = layout_visual(FlowVisual(kind="flow", steps=["A", "B", "C"]))
+        boxes = [p for p in prims if isinstance(p, Box)]
+        assert [b.label for b in boxes] == ["A", "B", "C"]
+        assert all(b.label_size == 0.42 for b in boxes)
+
+    def test_a_shrunk_label_size_round_trips_through_the_job_form(self) -> None:
+        box = Box(x=0.0, y=0.0, w=2.0, h=1.6, label="tiny", label_size=0.26)
+        assert primitive_from_dict(primitive_to_dict(box)) == box
+
+    def test_a_job_file_without_label_size_still_loads(self) -> None:
+        # Job files written before label_size existed must keep working.
+        box = primitive_from_dict(
+            {"type": "box", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0, "label": "a"}
+        )
+        assert box == Box(x=0.0, y=0.0, w=1.0, h=1.0, label="a", label_size=0.42)
+
     def test_every_box_stays_on_the_canvas(self) -> None:
         for visual in (
             FlowVisual(kind="flow", steps=["one", "two", "three", "four", "five", "six"]),
@@ -858,6 +895,17 @@ class TestDialoguePlanAndVoices:
         )
         assert code == cli.EXIT_OK
         assert '"lesson": "US-SOX-0003"' in capsys.readouterr().out
+
+    def test_the_us_sox_0001_dry_run_exits_ok(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        # The dry run still runs _missing_assets, so this also proves the
+        # spec's background line resolves to a generated PNG on disk.
+        code = cli.main(
+            [str(EXAMPLES / "us-sox-0001.yaml"), "--out-dir", str(tmp_path / "out"), "--dry-run"]
+        )
+        assert code == cli.EXIT_OK
+        assert '"lesson": "US-SOX-0001"' in capsys.readouterr().out
 
 
 # ------------------------------------------------------------ pictures
