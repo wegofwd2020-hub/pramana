@@ -181,11 +181,12 @@ class TestLessonMetadata:
         assert approved.owner == "Kaundinya Labs LLC"
         assert approved.approved_by == "Kaundinya Labs LLC"
         assert approved.approved_on == date(2026, 12, 24)
-        draft, _ = load_lesson(EXAMPLES / "us-sox-0001.yaml")
-        assert draft.status == "draft"
-        assert draft.version == "2026-12-25.1"
-        assert draft.owner == "Kaundinya Labs LLC"
-        assert draft.approved_by is None and draft.approved_on is None
+        approved_0001, _ = load_lesson(EXAMPLES / "us-sox-0001.yaml")
+        assert approved_0001.status == "approved"
+        assert approved_0001.version == "2026-12-25.1"
+        assert approved_0001.owner == "Kaundinya Labs LLC"
+        assert approved_0001.approved_by == "Kaundinya Labs LLC"
+        assert approved_0001.approved_on == date(2026, 12, 26)
 
 
 # ---------------------------------------------------------------- layout
