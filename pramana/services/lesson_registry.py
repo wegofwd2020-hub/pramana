@@ -120,7 +120,12 @@ def _resolve_render_evidence_dir(out_dir: Path, lesson_id: str) -> Path | None:
     return matches[0] if matches else None
 
 
-def load_render_evidence(out_dir: Path, lesson_id: str) -> RenderEvidence | None:
+def load_render_evidence(
+    out_dir: Path,
+    lesson_id: str,
+    *,
+    expected_spec_sha256: str | None = None,
+) -> RenderEvidence | None:
     """Read ``<out_dir>/<lesson_id>/provenance.json`` render evidence, if rendered.
 
     The evidence directory is resolved case-tolerantly (see
@@ -128,6 +133,12 @@ def load_render_evidence(out_dir: Path, lesson_id: str) -> RenderEvidence | None
     directory attaches to the uppercase lesson id. A lesson that has never
     been rendered has no provenance file and yields ``None``; a
     present-but-unreadable file is a :class:`LessonRegistryError`.
+
+    When the file carries a ``lesson`` key it must match ``lesson_id``, and
+    when it carries ``spec_sha256`` it must match ``expected_spec_sha256``
+    (when given) — otherwise the render predates the current spec and
+    attaching it would pair the new spec hash with a stale video hash.
+    Keys absent from legacy provenance files are not checkable and allowed.
     """
     evidence_dir = _resolve_render_evidence_dir(out_dir, lesson_id)
     if evidence_dir is None:
@@ -141,6 +152,21 @@ def load_render_evidence(out_dir: Path, lesson_id: str) -> RenderEvidence | None
         raise LessonRegistryError(f"{path}: cannot read provenance: {exc}") from exc
     if not isinstance(data, dict):
         raise LessonRegistryError(f"{path}: provenance is not a JSON object")
+    if "lesson" in data and data["lesson"] != lesson_id:
+        raise LessonRegistryError(
+            f"{path}: provenance lesson {data['lesson']!r} does not match "
+            f"spec lesson {lesson_id!r}; refusing to attach stale render evidence"
+        )
+    if (
+        expected_spec_sha256 is not None
+        and "spec_sha256" in data
+        and data["spec_sha256"] != expected_spec_sha256
+    ):
+        raise LessonRegistryError(
+            f"{path}: provenance spec_sha256 {data['spec_sha256']!r} does not match "
+            f"the current spec {expected_spec_sha256!r}; refusing to attach stale "
+            "render evidence (re-render the lesson)"
+        )
     video_sha256 = data.get("video_sha256")
     if not isinstance(video_sha256, str):
         raise LessonRegistryError(f"{path}: provenance is missing a string 'video_sha256'")
@@ -179,6 +205,10 @@ async def sync_lessons(
         except SpecError as exc:
             raise LessonRegistryError(str(exc)) from exc
 
+        # Load (and identity-check) evidence before mutating any rows, so a
+        # stale render fails the sync without touching the registry.
+        evidence = load_render_evidence(out_dir, lesson.id, expected_spec_sha256=spec_sha256)
+
         key, header = load_framework_header(repo_root, lesson.clause)
         framework = (
             await session.execute(select(FrameworkRow).where(FrameworkRow.key == key))
@@ -200,7 +230,6 @@ async def sync_lessons(
         frameworks += 1
         await session.flush()
 
-        evidence = load_render_evidence(out_dir, lesson.id)
         row = (
             await session.execute(
                 select(LessonRow).where(

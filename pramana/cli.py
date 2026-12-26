@@ -75,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
     spec_dir: Path = args.spec_dir if args.spec_dir.is_absolute() else repo_root / args.spec_dir
     out_dir: Path = args.out_dir if args.out_dir.is_absolute() else repo_root / args.out_dir
     spec_paths = sorted(spec_dir.glob("*.yaml"))
+    if not spec_paths:
+        print(f"error: no lesson specs found in {spec_dir}", file=sys.stderr)
+        return 1
 
     try:
         asyncio.run(_run_sync(spec_paths, repo_root, out_dir))

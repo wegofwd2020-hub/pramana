@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from pramana.cli import main as cli_main
 from pramana.services.lesson_registry import (
     FrameworkHeader,
     LessonRegistryError,
@@ -53,7 +54,9 @@ def test_render_evidence_reads_hash_and_timestamp(tmp_path: Path) -> None:
     out = tmp_path / "US-SOX-0003"
     out.mkdir()
     (out / "provenance.json").write_text(
-        '{"video_sha256": "' + "ab" * 32 + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
+        '{"lesson": "US-SOX-0003", "video_sha256": "'
+        + "ab" * 32
+        + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
         encoding="utf-8",
     )
     evidence = load_render_evidence(tmp_path, "US-SOX-0003")
@@ -70,11 +73,20 @@ def test_corrupt_provenance_is_reported(tmp_path: Path) -> None:
         load_render_evidence(tmp_path, "X")
 
 
-def _write_provenance(out_dir: Path, dirname: str, video_sha256: str) -> Path:
+def _write_provenance(
+    out_dir: Path,
+    dirname: str,
+    video_sha256: str,
+    *,
+    lesson: str = "US-SOX-0003",
+    spec_sha256: str | None = None,
+) -> Path:
     rendered = out_dir / dirname
     rendered.mkdir(parents=True)
+    spec_field = f', "spec_sha256": "{spec_sha256}"' if spec_sha256 is not None else ""
     (rendered / "provenance.json").write_text(
-        f'{{"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}',
+        f'{{"lesson": "{lesson}"{spec_field}, "video_sha256": "{video_sha256}", '
+        '"rendered_at": "2026-12-25T10:00:00+00:00"}',
         encoding="utf-8",
     )
     return rendered
@@ -107,3 +119,53 @@ def test_ambiguous_render_dirs_are_reported(tmp_path: Path) -> None:
     message = str(excinfo.value)
     assert str(first) in message
     assert str(second) in message
+
+
+def test_provenance_for_another_lesson_is_refused(tmp_path: Path) -> None:
+    rendered = _write_provenance(tmp_path, "us-sox-0003", "ab" * 32, lesson="US-SOX-0001")
+    with pytest.raises(LessonRegistryError) as excinfo:
+        load_render_evidence(tmp_path, "US-SOX-0003")
+    message = str(excinfo.value)
+    assert str(rendered / "provenance.json") in message
+    assert "US-SOX-0001" in message
+
+
+def test_provenance_for_a_different_spec_is_refused(tmp_path: Path) -> None:
+    rendered = _write_provenance(tmp_path, "us-sox-0003", "ab" * 32, spec_sha256="stale" * 13)
+    with pytest.raises(LessonRegistryError) as excinfo:
+        load_render_evidence(tmp_path, "US-SOX-0003", expected_spec_sha256="current" * 9)
+    message = str(excinfo.value)
+    assert str(rendered / "provenance.json") in message
+    assert "spec_sha256" in message
+
+
+def test_provenance_without_identity_keys_is_allowed(tmp_path: Path) -> None:
+    # Legacy provenance predating the identity keys: not checkable, allowed.
+    out = tmp_path / "US-SOX-0003"
+    out.mkdir()
+    (out / "provenance.json").write_text(
+        '{"video_sha256": "' + "ab" * 32 + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
+        encoding="utf-8",
+    )
+    evidence = load_render_evidence(tmp_path, "US-SOX-0003", expected_spec_sha256="any")
+    assert evidence is not None
+    assert evidence.video_sha256 == "ab" * 32
+
+
+def test_cli_sync_with_no_specs_found_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "no-such-dir"
+    code = cli_main(["lessons", "sync", "--repo-root", str(tmp_path), "--spec-dir", str(missing)])
+    assert code == 1
+    assert f"error: no lesson specs found in {missing}" in capsys.readouterr().err
+
+
+def test_cli_sync_with_an_empty_spec_dir_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    code = cli_main(["lessons", "sync", "--repo-root", str(tmp_path), "--spec-dir", str(empty)])
+    assert code == 1
+    assert f"error: no lesson specs found in {empty}" in capsys.readouterr().err

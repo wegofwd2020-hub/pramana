@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pramana.db.models.lesson import Framework, Lesson
 from pramana.services.lesson_registry import LessonRegistryError, SyncReport, sync_lessons
+from scripts.blender_lesson.spec import load_lesson
 
 pytestmark = pytest.mark.integration
 
@@ -24,6 +25,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO_ROOT / "scripts" / "blender_lesson" / "examples"
 SPEC_0003 = EXAMPLES / "us-sox-0003.yaml"
 SPEC_0001 = EXAMPLES / "us-sox-0001.yaml"
+SPEC_0003_SHA256 = load_lesson(SPEC_0003)[1]
+
+
+def _provenance_json(video_sha256: str, *, lesson: str = "US-SOX-0003") -> str:
+    return (
+        f'{{"lesson": "{lesson}", "spec_sha256": "{SPEC_0003_SHA256}", '
+        f'"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}'
+    )
 
 
 async def _lesson(sessions: async_sessionmaker[AsyncSession], lesson_key: str) -> Lesson:
@@ -82,8 +91,7 @@ async def test_sync_is_idempotent(
     rendered_out = tmp_path / "rendered"
     (rendered_out / "US-SOX-0003").mkdir(parents=True)
     (rendered_out / "US-SOX-0003" / "provenance.json").write_text(
-        f'{{"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}',
-        encoding="utf-8",
+        _provenance_json(video_sha256), encoding="utf-8"
     )
     async with sessions() as session:
         await sync_lessons(session, specs, repo_root=REPO_ROOT, out_dir=rendered_out)
@@ -150,10 +158,7 @@ async def test_sync_attaches_render_evidence(
     out.mkdir(parents=True, exist_ok=True)
     video_sha256 = "ab" * 32
     rendered_at = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
-    (out / "provenance.json").write_text(
-        f'{{"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}',
-        encoding="utf-8",
-    )
+    (out / "provenance.json").write_text(_provenance_json(video_sha256), encoding="utf-8")
 
     async with sessions() as session:
         report = await sync_lessons(session, [SPEC_0003], repo_root=REPO_ROOT, out_dir=tmp_path)
@@ -177,10 +182,7 @@ async def test_sync_attaches_lowercase_render_evidence(
     out.mkdir(parents=True, exist_ok=True)
     video_sha256 = "ef" * 32
     rendered_at = datetime(2026, 12, 25, 10, 0, tzinfo=UTC)
-    (out / "provenance.json").write_text(
-        f'{{"video_sha256": "{video_sha256}", "rendered_at": "2026-12-25T10:00:00+00:00"}}',
-        encoding="utf-8",
-    )
+    (out / "provenance.json").write_text(_provenance_json(video_sha256), encoding="utf-8")
 
     async with sessions() as session:
         report = await sync_lessons(session, [SPEC_0003], repo_root=REPO_ROOT, out_dir=tmp_path)
@@ -189,6 +191,28 @@ async def test_sync_attaches_lowercase_render_evidence(
     row = await _lesson(sessions, "US-SOX-0003")
     assert row.video_sha256 == video_sha256
     assert row.rendered_at == rendered_at
+
+
+async def test_sync_refuses_stale_render_evidence(
+    sessions: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    # A provenance rendered from a different spec (same version) must not
+    # attach: the DB would otherwise pair the new spec hash with the old video.
+    out = tmp_path / "us-sox-0003"
+    out.mkdir(parents=True)
+    provenance = out / "provenance.json"
+    provenance.write_text(
+        '{"lesson": "US-SOX-0003", "spec_sha256": "' + "stale" * 13 + '", '
+        '"video_sha256": "' + "ab" * 32 + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
+        encoding="utf-8",
+    )
+    async with sessions() as session:
+        with pytest.raises(LessonRegistryError) as excinfo:
+            await sync_lessons(session, [SPEC_0003], repo_root=REPO_ROOT, out_dir=tmp_path)
+        await session.rollback()
+    message = str(excinfo.value)
+    assert str(provenance) in message
+    assert "spec_sha256" in message
 
 
 async def test_sync_rejects_ambiguous_render_dirs(
@@ -200,10 +224,7 @@ async def test_sync_rejects_ambiguous_render_dirs(
     second = tmp_path / "us-SOX-0003"
     for rendered in (first, second):
         rendered.mkdir(parents=True)
-        (rendered / "provenance.json").write_text(
-            '{"video_sha256": "' + "ab" * 32 + '", "rendered_at": "2026-12-25T10:00:00+00:00"}',
-            encoding="utf-8",
-        )
+        (rendered / "provenance.json").write_text(_provenance_json("ab" * 32), encoding="utf-8")
 
     async with sessions() as session:
         with pytest.raises(LessonRegistryError) as excinfo:
