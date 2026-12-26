@@ -1,13 +1,15 @@
-# US-SOX-0001 — §404 ICFR awareness. DRAFT narration, drawn from
-# docs/frameworks/framework_sox.md#section-404. Status is 'draft' until a human
-# approves the script (gate 1); the renderer refuses drafts without --allow-draft.
+# US-SOX-0001 — §404 ICFR awareness, drawn from
+# docs/frameworks/framework_sox.md#section-404. Approved at gate 1 on 2026-12-26
+# (approved_by/approved_on below); a draft would need --allow-draft to render.
 id: US-SOX-0001
 title: "§404 internal-controls (ICFR) awareness"
 clause: "docs/frameworks/framework_sox.md#section-404"
 background: assets/us-sox-0001/office.png
 version: "2026-12-25.1"
 owner: "Kaundinya Labs LLC"
-status: draft
+status: approved
+approved_by: "Kaundinya Labs LLC"
+approved_on: 2026-12-26
 scenes:
   - id: 1
     narration: "Section 404 requires management to assess internal control over financial reporting."
