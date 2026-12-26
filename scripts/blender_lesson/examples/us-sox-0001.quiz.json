@@ -1,0 +1,60 @@
+{
+  "pass_threshold_pct": 80,
+  "questions": [
+    {
+      "prompt": "Under SOX Section 404, what must management assess and report on?",
+      "options": [
+        "Internal control over financial reporting",
+        "The company's annual revenue and losses",
+        "Employee performance ratings for finance staff",
+        "The market price of the company's securities"
+      ],
+      "answer_index": 0,
+      "citation": "frameworks/framework_sox.md#section-404"
+    },
+    {
+      "prompt": "In the four-step control cycle, which step immediately follows testing the controls?",
+      "options": [
+        "Design the controls",
+        "Report deficiencies",
+        "Train the staff",
+        "Publish the annual report"
+      ],
+      "answer_index": 1,
+      "citation": "frameworks/framework_sox.md#section-404"
+    },
+    {
+      "prompt": "Which groups are in scope for SOX 404 financial-controls training?",
+      "options": [
+        "Sales and marketing",
+        "Finance, IT and internal audit",
+        "All vendors and contractors",
+        "The board of directors only"
+      ],
+      "answer_index": 1,
+      "citation": "frameworks/framework_sox.md#section-404"
+    },
+    {
+      "prompt": "An external auditor asks for proof that each in-scope person completed the training. What best satisfies them?",
+      "options": [
+        "A verbal confirmation from the employee's manager",
+        "An unsigned spreadsheet of attendees",
+        "A tamper-evident record showing who completed which version, and when",
+        "The course catalogue with the topics listed"
+      ],
+      "answer_index": 2,
+      "citation": "frameworks/framework_sox.md#section-404"
+    },
+    {
+      "prompt": "How often must in-scope staff repeat this training?",
+      "options": [
+        "Every quarter",
+        "Every year",
+        "Every three years",
+        "Only when a control changes"
+      ],
+      "answer_index": 1,
+      "citation": "frameworks/framework_sox.md#section-404"
+    }
+  ]
+}
