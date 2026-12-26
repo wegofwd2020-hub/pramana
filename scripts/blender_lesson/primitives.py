@@ -16,6 +16,11 @@ from typing import Any
 CANVAS_W = 16.0
 CANVAS_H = 9.0
 
+#: Default size for a label drawn inside a box (white on navy). Bfont renders
+#: at roughly ``0.45 * size`` per character — ``layout`` uses that heuristic
+#: to wrap labels to the box width.
+BOX_LABEL_SIZE = 0.42
+
 
 @dataclass(frozen=True)
 class Box:
@@ -24,6 +29,7 @@ class Box:
     w: float
     h: float
     label: str
+    label_size: float = BOX_LABEL_SIZE
 
 
 @dataclass(frozen=True)

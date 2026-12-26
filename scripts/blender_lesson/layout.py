@@ -13,6 +13,7 @@ from __future__ import annotations
 import textwrap
 
 from scripts.blender_lesson.primitives import (
+    BOX_LABEL_SIZE,
     CANVAS_H,
     CANVAS_W,
     Arrow,
@@ -137,6 +138,29 @@ def _bubble(text: str, name: str, side: int, portrait: str | None) -> tuple[Prim
     return tuple(out)
 
 
+#: A flow label that still needs more than three lines at the floor size gets
+#: no smaller: three lines is what the 1.6-unit box holds, and smaller type
+#: would trade away the readability the wrap exists to protect.
+_FLOW_LABEL_FLOOR = 0.26
+_FLOW_LABEL_MAX_LINES = 3
+
+
+def _wrap_flow_label(label: str, box_w: float) -> tuple[str, float]:
+    """Wrap a step label to its box width, shrinking the size if it won't fit.
+
+    Returns the (possibly multi-line) label and the size to draw it at. Bfont
+    runs at roughly ``0.45 * size`` per character, so the characters per line
+    follow from the box width; ``textwrap`` breaks long words so no line ever
+    exceeds it.
+    """
+    for size in (BOX_LABEL_SIZE, _FLOW_LABEL_FLOOR):
+        per_line = max(1, int(box_w / (0.45 * size)))
+        lines = textwrap.wrap(label, per_line)
+        if len(lines) <= _FLOW_LABEL_MAX_LINES:
+            return "\n".join(lines), size
+    return "\n".join(lines), _FLOW_LABEL_FLOOR
+
+
 def _flow(steps: list[str]) -> tuple[Primitive, ...]:
     gap = 0.8
     usable = CANVAS_W - 2 * _MARGIN
@@ -147,7 +171,8 @@ def _flow(steps: list[str]) -> tuple[Primitive, ...]:
     out: list[Primitive] = []
     for i, label in enumerate(steps):
         x = start_x + i * (box_w + gap)
-        out.append(Box(x=x, y=_MID_Y - box_h / 2, w=box_w, h=box_h, label=label))
+        wrapped, size = _wrap_flow_label(label, box_w)
+        out.append(Box(x=x, y=_MID_Y - box_h / 2, w=box_w, h=box_h, label=wrapped, label_size=size))
         if i < len(steps) - 1:
             out.append(
                 Arrow(
