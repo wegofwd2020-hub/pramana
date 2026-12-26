@@ -84,6 +84,11 @@ if not, that reopens as a palette finding.
   (verified in preview).
 - Backdrop: approach A; same generator style as 0003 (minor variation is
   optional, identical décor is acceptable — it is generic office scenery).
+- Contrast follow-up (user, 2026-12-26, reviewing preview frames): darken
+  `BOX_RGBA` from `(0.16, 0.36, 0.62)` to `(0.03, 0.09, 0.22)`. The old
+  mid-blue displayed light under the Standard transform, leaving white box
+  labels at ~2.8:1; the navy reads ~7.5:1. Applies to both US-SOX-0001 and
+  US-SOX-0003 (shared palette).
 - Verification order: unit tests for `_flow` wrapping → generate asset +
   spec edit → preview frames of all five scenes shown to the user → full
   render only after the user has seen and accepted the previews.

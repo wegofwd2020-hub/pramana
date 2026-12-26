@@ -38,7 +38,11 @@ from scripts.blender_lesson.primitives import (  # noqa: E402 - needs the path s
 )
 
 ENGINE = "BLENDER_EEVEE"
-BOX_RGBA = (0.16, 0.36, 0.62, 1.0)
+#: Box fill for flow/roster/checklist cards. Kept deep: the Standard view
+#: transform lifts linear values to sRGB, so a mid-blue like (0.16, 0.36, 0.62)
+#: displayed light enough to drop white labels to ~2.8:1 contrast. At this
+#: navy the labels read ~7.5:1 (WCAG AA for large text needs 3:1).
+BOX_RGBA = (0.03, 0.09, 0.22, 1.0)
 ARROW_RGBA = (0.35, 0.35, 0.35, 1.0)
 TEXT_RGBA = (0.08, 0.08, 0.10, 1.0)
 LABEL_RGBA = (1.0, 1.0, 1.0, 1.0)
