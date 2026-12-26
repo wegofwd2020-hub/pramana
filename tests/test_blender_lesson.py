@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import zlib
+from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, ClassVar
@@ -71,7 +72,11 @@ def _write(tmp: Path, name: str, text: str) -> Path:
 
 
 def _lesson_text(scenes: str, status: str = "approved") -> str:
-    return f"id: T-1\ntitle: T\nclause: c\nstatus: {status}\nscenes:\n{scenes}"
+    approval = "approved_by: Tester\napproved_on: 2026-01-02\n" if status == "approved" else ""
+    return (
+        "id: T-1\ntitle: T\nclause: c\nversion: 2026-01-02.1\nowner: Tester\n"
+        f"status: {status}\n{approval}scenes:\n{scenes}"
+    )
 
 
 # ---------------------------------------------------------------- spec
@@ -135,6 +140,52 @@ class TestSpec:
     def test_missing_file_is_a_spec_error(self, tmp_path: Path) -> None:
         with pytest.raises(SpecError, match="cannot read"):
             load_lesson(tmp_path / "nope.yaml")
+
+
+class TestLessonMetadata:
+    def test_owner_is_mandatory(self, tmp_path: Path) -> None:
+        text = _lesson_text(
+            "  - id: 1\n    narration: hi\n    visual: {kind: text, headline: H}\n"
+        ).replace("owner: Tester\n", "")
+        with pytest.raises(SpecError, match="owner"):
+            load_lesson(_write(tmp_path, "s.yaml", text))
+
+    def test_rejects_a_malformed_version(self, tmp_path: Path) -> None:
+        text = _lesson_text(
+            "  - id: 1\n    narration: hi\n    visual: {kind: text, headline: H}\n"
+        ).replace("version: 2026-01-02.1", "version: v1")
+        with pytest.raises(SpecError, match="version"):
+            load_lesson(_write(tmp_path, "s.yaml", text))
+
+    def test_approval_is_refused_without_an_approver(self, tmp_path: Path) -> None:
+        text = _lesson_text(
+            "  - id: 1\n    narration: hi\n    visual: {kind: text, headline: H}\n"
+        ).replace("approved_on: 2026-01-02\n", "")
+        with pytest.raises(SpecError, match="approved_on"):
+            load_lesson(_write(tmp_path, "s.yaml", text))
+
+    def test_a_draft_cannot_record_approval(self, tmp_path: Path) -> None:
+        text = (
+            _lesson_text(
+                "  - id: 1\n    narration: hi\n    visual: {kind: text, headline: H}\n",
+                status="draft",
+            )
+            + "approved_by: Tester\napproved_on: 2026-01-02\n"
+        )
+        with pytest.raises(SpecError, match="draft"):
+            load_lesson(_write(tmp_path, "s.yaml", text))
+
+    def test_the_real_example_specs_carry_governance_metadata(self) -> None:
+        approved, _ = load_lesson(EXAMPLES / "us-sox-0003.yaml")
+        assert approved.version == "2026-12-25.1"
+        assert approved.owner == "Kaundinya Labs LLC"
+        assert approved.approved_by == "Kaundinya Labs LLC"
+        assert approved.approved_on == date(2026, 12, 24)
+        draft, _ = load_lesson(EXAMPLES / "us-sox-0001.yaml")
+        assert draft.status == "draft"
+        assert draft.version == "2026-12-25.1"
+        assert draft.owner == "Kaundinya Labs LLC"
+        assert draft.approved_by is None and draft.approved_on is None
 
 
 # ---------------------------------------------------------------- layout
@@ -524,6 +575,13 @@ class TestCli:
         assert len(prov["video_sha256"]) == 64
         assert set(prov["scene_durations_s"]) == {"1", "2", "3", "4"}
 
+        assert prov["version"] == "2026-01-02.1"
+        assert prov["owner"] == "Tester"
+        assert prov["approved_by"] == "Tester"
+        assert prov["approved_on"] == "2026-01-02"
+        rendered_at = datetime.fromisoformat(prov["rendered_at"])
+        assert rendered_at.tzinfo is not None
+
     @needs_ffmpeg
     def test_a_blender_failure_exits_with_the_render_code(
         self, tmp_path: Path, fakes: dict[str, str]
@@ -657,6 +715,8 @@ def _lesson_dict(**overrides: object) -> dict[str, object]:
         "id": "DLG-1",
         "title": "Mock dialogue",
         "clause": "docs/frameworks/mock.md#x",
+        "version": "2026-01-02.1",
+        "owner": "Tester",
         "cast": [
             {"id": "manager", "name": "Manager", "voice": "en_US-ryan-high"},
             {"id": "intern", "name": "Intern", "voice": "en_US-joe-medium"},

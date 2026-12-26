@@ -2,6 +2,10 @@
 id: TEST-LESSON-1
 title: "Sample lesson"
 clause: "docs/frameworks/framework_sox.md#section-404"
+version: "2026-01-02.1"
+owner: "Tester"
+approved_by: "Tester"
+approved_on: 2026-01-02
 status: approved
 scenes:
   - id: 1

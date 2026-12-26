@@ -55,6 +55,9 @@ EXPECTED_TABLES: set[str] = {
     "play_session",
     "consumer_attempt",
     "consumer_attempt_answer",
+    # Lesson registry (Task 4 ORM models, migration 0014).
+    "framework",
+    "lesson",
 }
 
 

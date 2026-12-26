@@ -4,6 +4,8 @@
 id: US-SOX-0001
 title: "§404 internal-controls (ICFR) awareness"
 clause: "docs/frameworks/framework_sox.md#section-404"
+version: "2026-12-25.1"
+owner: "Kaundinya Labs LLC"
 status: draft
 scenes:
   - id: 1

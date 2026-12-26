@@ -24,6 +24,7 @@ import hashlib
 import json
 import sys
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -208,6 +209,11 @@ def _write_outputs(
         "lesson": lesson.id,
         "clause": lesson.clause,
         "status": lesson.status,
+        "version": lesson.version,
+        "owner": lesson.owner,
+        "approved_by": lesson.approved_by,
+        "approved_on": lesson.approved_on.isoformat() if lesson.approved_on else None,
+        "rendered_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "spec_sha256": spec_sha,
         "render_script_sha256": _sha256(RENDER_SCRIPT),
         "blender": _blender_version(args),

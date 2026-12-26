@@ -9,7 +9,11 @@
 id: US-SOX-0003
 title: "Fraud awareness, reporting and whistleblower protection"
 clause: "docs/frameworks/framework_sox.md#section-806"
+version: "2026-12-25.1"
+owner: "Kaundinya Labs LLC"
 status: approved
+approved_by: "Kaundinya Labs LLC"
+approved_on: 2026-12-24
 # Pictures are placeholders drawn in code (make_placeholder_assets.py). Replace the PNGs
 # with real artwork, keeping the file names; paths are relative to this file.
 background: assets/us-sox-0003/office.png
