@@ -198,6 +198,148 @@ def test_publish_returns_course_version() -> None:
     assert body["is_active"] is True
 
 
+# ---------------------------------------------------------------------------
+# Quiz ingestion (POST /content-drafts/quiz)
+# ---------------------------------------------------------------------------
+def make_quiz_draft() -> ContentDraft:
+    d = ContentDraft(
+        id=uuid.uuid4(),
+        tenant_id=uuid.uuid4(),
+        course_id=uuid.uuid4(),
+        status="draft",
+        title="SOX 404 quiz",
+        body={"quiz": {"pass_threshold_pct": 80, "questions": []}},
+        source_citations=[
+            {
+                "framework": "sox",
+                "clause": "section-404",
+                "ref": "frameworks/framework_sox.md#section-404",
+            }
+        ],
+    )
+    d.package_id = None
+    d.package_version = None
+    d.gen_engine = "pramana"
+    d.review_notes = None
+    return d
+
+
+def quiz_body(**overrides: object) -> dict[str, object]:
+    body: dict[str, object] = {
+        "course_id": str(uuid.uuid4()),
+        "title": "SOX 404 quiz",
+        "framework": "sox",
+        "clause": "section-404",
+        "citation_ref": "frameworks/framework_sox.md#section-404",
+        "quiz": {
+            "pass_threshold_pct": 80,
+            "questions": [
+                {
+                    "prompt": "What must management assess under SOX 404?",
+                    "options": ["Internal control over financial reporting", "Revenue"],
+                    "answer_index": 0,
+                    "citation": "frameworks/framework_sox.md#section-404",
+                }
+            ],
+        },
+    }
+    body.update(overrides)
+    return body
+
+
+class FakeQuizIngestService:
+    def __init__(self, *, draft: ContentDraft | None = None, raises: Exception | None = None):
+        self.draft = draft or make_quiz_draft()
+        self.raises = raises
+        self.calls: list[dict[str, object]] = []
+
+    async def ingest_quiz(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.raises is not None:
+            raise self.raises
+        return self.draft
+
+
+def quiz_client(service: FakeQuizIngestService) -> Iterator[TestClient]:
+    from pramana.api.dependencies import get_quiz_ingest_service
+
+    app = create_app()
+    app.dependency_overrides[get_quiz_ingest_service] = lambda: service
+    app.dependency_overrides[get_principal] = lambda: Principal(
+        user_id=uuid.uuid4(),
+        tenant_id=uuid.uuid4(),
+        roles=frozenset({RoleName.CONTENT_AUTHOR}),
+    )
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+def test_ingest_quiz_returns_201_draft() -> None:
+    draft = make_quiz_draft()
+    service = FakeQuizIngestService(draft=draft)
+    c = next(quiz_client(service))
+    resp = c.post("/content-drafts/quiz", json=quiz_body(provider="anthropic", model="m"))
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["draft_id"] == str(draft.id)
+    assert body["status"] == "draft"
+    assert body["framework"] == "sox"
+    assert body["verified"] is False
+    assert body["course_id"] == str(draft.course_id)
+    assert service.calls[0]["provider_id"] == "anthropic"
+    assert service.calls[0]["model"] == "m"
+    assert service.calls[0]["quiz"] is not None
+
+
+def test_ingest_quiz_unresolved_citation_is_422() -> None:
+    from pramana.exceptions import ValidationError
+
+    service = FakeQuizIngestService(raises=ValidationError("bad citation"))
+    c = next(quiz_client(service))
+    resp = c.post("/content-drafts/quiz", json=quiz_body())
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "validation_error"
+
+
+def test_ingest_quiz_missing_course_is_404() -> None:
+    service = FakeQuizIngestService(raises=NotFoundError("course not found in tenant"))
+    c = next(quiz_client(service))
+    resp = c.post("/content-drafts/quiz", json=quiz_body())
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "not_found"
+
+
+def test_ingest_quiz_malformed_quiz_is_422() -> None:
+    service = FakeQuizIngestService()
+    c = next(quiz_client(service))
+    bad = quiz_body()
+    quiz = dict(bad["quiz"])  # type: ignore[arg-type]
+    quiz["questions"] = [
+        {
+            "prompt": "Q?",
+            "options": ["a", "b"],
+            "answer_index": 9,
+            "citation": "frameworks/framework_sox.md#section-404",
+        }
+    ]
+    bad["quiz"] = quiz
+    resp = c.post("/content-drafts/quiz", json=bad)
+    assert resp.status_code == 422
+    assert service.calls == []
+
+
+def test_ingest_quiz_rejects_extra_fields() -> None:
+    service = FakeQuizIngestService()
+    c = next(quiz_client(service))
+    resp = c.post(
+        "/content-drafts/quiz",
+        json=quiz_body(tenant_id=str(uuid.uuid4())),
+    )
+    assert resp.status_code == 422
+    assert service.calls == []
+
+
 def test_regenerate_returns_202_content_request() -> None:
     from pramana.api.dependencies import get_content_request_service
     from pramana.db.models.content_request import ContentRequest

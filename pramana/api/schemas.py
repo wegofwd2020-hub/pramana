@@ -8,12 +8,14 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from pramana.domain.content_generation import GeneratedQuiz
+
 if TYPE_CHECKING:
     from pramana.db.models.assignment import Assignment, Attempt, Certificate
     from pramana.db.models.audit import AuditLog
     from pramana.db.models.content import ContentDraft
     from pramana.db.models.content_request import ContentRequest
-    from pramana.db.models.course import CourseVersion
+    from pramana.db.models.course import Course, CourseVersion
     from pramana.services.definitions_library import ClauseInfo, FrameworkInfo
 
 
@@ -154,6 +156,76 @@ class ReviewNotesRequest(BaseModel):
 class PublishRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     is_material_change: bool = False
+
+
+class QuizIngestRequest(BaseModel):
+    """Body of ``POST /content-drafts/quiz`` — a reviewed quiz payload.
+
+    ``quiz`` is the exact shape of the tracked ``scripts/blender_lesson/
+    examples/*.quiz.json`` artifacts (also the ADR-013 generator output), so a
+    tracked file can be posted verbatim. ``framework`` / ``clause`` /
+    ``citation_ref`` identify the source clause; every question's own
+    ``citation`` must resolve in that framework's doc.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    course_id: uuid.UUID
+    title: str = Field(min_length=1, max_length=200)
+    framework: str = Field(min_length=1)
+    clause: str = Field(min_length=1)
+    citation_ref: str = Field(min_length=1)
+    quiz: GeneratedQuiz
+    provider: str | None = None
+    model: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Courses — minimal creation (plus the course view)
+# ---------------------------------------------------------------------------
+class CourseCreate(BaseModel):
+    """Body of ``POST /courses`` (matches the OpenAPI ``CourseCreate``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    cooldown_days: int = Field(default=365, ge=0)
+    pass_threshold_pct: int = Field(default=80, ge=0, le=100)
+    framework_tags: list[str] = Field(default_factory=list)
+    topic_tags: list[str] = Field(default_factory=list)
+
+
+class CourseOut(BaseModel):
+    """A course as returned by the API (matches the OpenAPI ``Course``)."""
+
+    course_id: uuid.UUID
+    title: str
+    description: str | None = None
+    current_version_id: uuid.UUID | None = None
+    cooldown_days: int
+    pass_threshold_pct: int
+    framework_tags: list[str]
+    topic_tags: list[str]
+    created_at: datetime
+    archived: bool
+    archived_at: datetime | None = None
+
+    @classmethod
+    def of(cls, course: Course) -> CourseOut:
+        return cls(
+            course_id=course.id,
+            title=course.title,
+            description=course.description,
+            current_version_id=course.current_version_id,
+            cooldown_days=course.cooldown_days,
+            pass_threshold_pct=course.pass_threshold_pct,
+            framework_tags=list(course.framework_tags or []),
+            topic_tags=list(course.topic_tags or []),
+            created_at=course.created_at,
+            archived=course.archived_at is not None,
+            archived_at=course.archived_at,
+        )
 
 
 # ---------------------------------------------------------------------------
