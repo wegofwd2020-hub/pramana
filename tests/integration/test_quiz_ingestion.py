@@ -249,6 +249,9 @@ async def test_ingest_tracked_quiz_through_approval_to_publish(db: AsyncSession,
     course = await db.get(Course, uuid.UUID(course_id))
     assert course is not None
     assert course.pass_threshold_pct == 80
+    # publish must point the course at the version learners actually get —
+    # consumer start_quiz/start_view and assignment creation read this column
+    assert course.current_version_id == version_id
 
     refreshed = await db.get(ContentDraft, draft_id)
     assert refreshed is not None
@@ -365,7 +368,7 @@ async def test_generator_cannot_approve_their_own_ingested_quiz(db: AsyncSession
 
 
 async def test_lifecycle_commits_on_prod_autoflush_false_session(
-    db: AsyncSession, sessions, engine: object
+    db: AsyncSession, engine: object
 ) -> None:
     """The prod sessionmaker sets ``autoflush=False``; the lifecycle must commit.
 
