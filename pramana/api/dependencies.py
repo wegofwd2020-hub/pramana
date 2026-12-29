@@ -19,14 +19,15 @@ from pramana.api.schemas import MentibleProgressWebhook
 from pramana.config import get_settings
 from pramana.db.models.content import ContentDraft
 from pramana.db.models.content_request import ContentRequest
-from pramana.db.models.course import CourseVersion
+from pramana.db.models.course import Course, CourseVersion
 from pramana.db.models.identity import RoleName
 from pramana.db.session import session_scope
 from pramana.domain.consumable_package import SignatureVerifier
 from pramana.domain.content_approval import utcnow
+from pramana.domain.content_generation import GeneratedQuiz
 from pramana.domain.enums import ContentDraftStatus, ContentRequestStatus
 from pramana.exceptions import AuthenticationError, AuthorizationError, EntitlementRequiredError
-from pramana.services import content_requests, content_review
+from pramana.services import content_generation, content_requests, content_review, courses
 from pramana.services.auth import (
     JwksKeySource,
     OidcJwtVerifier,
@@ -51,6 +52,7 @@ __all__ = [
     "get_asset_signer",
     "get_content_request_service",
     "get_content_review_service",
+    "get_course_service",
     "get_db_session",
     "get_definitions_root",
     "get_entitlement_checker",
@@ -59,6 +61,7 @@ __all__ = [
     "get_package_ingestor",
     "get_pdf_renderer",
     "get_principal",
+    "get_quiz_ingest_service",
     "get_signature_verifier",
     "get_token_verifier",
     "get_webhook_signature_verifier",
@@ -391,6 +394,111 @@ def get_content_review_service(
 ) -> ContentReviewService:
     """Provide the default database-backed content-review service."""
     return _DbContentReviewService(session, principal)
+
+
+# ---------------------------------------------------------------------------
+# Quiz-ingestion service seam
+# ---------------------------------------------------------------------------
+class QuizIngestService(Protocol):
+    """The seam ``POST /content-drafts/quiz`` depends on (overridden in tests)."""
+
+    async def ingest_quiz(
+        self,
+        *,
+        course_id: uuid.UUID,
+        title: str,
+        framework: str,
+        clause: str,
+        citation_ref: str,
+        quiz: GeneratedQuiz,
+        provider_id: str | None,
+        model: str | None,
+    ) -> ContentDraft: ...
+
+
+class _DbQuizIngestService:
+    """Default quiz-ingest service: binds session, principal, and library root."""
+
+    def __init__(self, session: AsyncSession, principal: Principal, definitions_root: Path) -> None:
+        self._s = session
+        self._p = principal
+        self._root = definitions_root
+
+    async def ingest_quiz(
+        self,
+        *,
+        course_id: uuid.UUID,
+        title: str,
+        framework: str,
+        clause: str,
+        citation_ref: str,
+        quiz: GeneratedQuiz,
+        provider_id: str | None,
+        model: str | None,
+    ) -> ContentDraft:
+        return await content_generation.ingest_quiz_draft(
+            self._s,
+            quiz=quiz,
+            tenant_id=self._p.tenant_id,
+            course_id=course_id,
+            title=title,
+            framework=framework,
+            clause=clause,
+            citation_ref=citation_ref,
+            generated_by_user_id=self._p.user_id,
+            definitions_root=self._root,
+            now=utcnow(),
+            provider_id=provider_id,
+            model=model,
+        )
+
+
+def get_quiz_ingest_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    principal: Annotated[Principal, Depends(get_principal)],
+    definitions_root: Annotated[Path, Depends(get_definitions_root)],
+) -> QuizIngestService:
+    """Provide the default database-backed quiz-ingest service."""
+    return _DbQuizIngestService(session, principal, definitions_root)
+
+
+# ---------------------------------------------------------------------------
+# Course service seam
+# ---------------------------------------------------------------------------
+class CourseService(Protocol):
+    """The seam ``POST /courses`` depends on (overridden in tests)."""
+
+    async def create_course(self, body: Mapping[str, Any]) -> Course: ...
+
+
+class _DbCourseService:
+    """Default course service: binds a session + principal to the service layer."""
+
+    def __init__(self, session: AsyncSession, principal: Principal) -> None:
+        self._s = session
+        self._p = principal
+
+    async def create_course(self, body: Mapping[str, Any]) -> Course:
+        return await courses.create_course(
+            self._s,
+            tenant_id=self._p.tenant_id,
+            author_user_id=self._p.user_id,
+            title=body["title"],
+            description=body.get("description"),
+            cooldown_days=body.get("cooldown_days", 365),
+            pass_threshold_pct=body.get("pass_threshold_pct", 80),
+            framework_tags=body.get("framework_tags", ()),
+            topic_tags=body.get("topic_tags", ()),
+            now=utcnow(),
+        )
+
+
+def get_course_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    principal: Annotated[Principal, Depends(get_principal)],
+) -> CourseService:
+    """Provide the default database-backed course service."""
+    return _DbCourseService(session, principal)
 
 
 # ---------------------------------------------------------------------------

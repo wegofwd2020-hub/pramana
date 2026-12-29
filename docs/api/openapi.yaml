@@ -1399,6 +1399,38 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /content-drafts/quiz:
+    post:
+      tags: [ContentDrafts]
+      summary: Ingest a validated quiz payload as a draft
+      description: |
+        Lands a reviewed quiz artifact (the shape of the tracked
+        `scripts/blender_lesson/examples/*.quiz.json` files) as a `DRAFT`
+        content draft for the normal review/approval gate. No LLM call is made.
+        Requires `ContentAuthor` or `ComplianceAdmin`; the caller is recorded as
+        the generator, so separation of duties bars them from approving it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizIngestRequest"
+      responses:
+        "201":
+          description: Quiz ingested as a draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentDraft"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
   /content-drafts/{draft_id}:
     parameters:
       - $ref: "#/components/parameters/DraftId"
@@ -3025,6 +3057,74 @@ components:
             $ref: "#/components/schemas/ContentDraft"
         pagination:
           $ref: "#/components/schemas/Pagination"
+
+    GeneratedQuestion:
+      type: object
+      additionalProperties: false
+      required: [prompt, options, answer_index, citation]
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+        options:
+          type: array
+          minItems: 2
+          items:
+            type: string
+        answer_index:
+          type: integer
+          minimum: 0
+        citation:
+          type: string
+          minLength: 1
+
+    GeneratedQuiz:
+      type: object
+      additionalProperties: false
+      required: [pass_threshold_pct, questions]
+      properties:
+        pass_threshold_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+        questions:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/GeneratedQuestion"
+
+    QuizIngestRequest:
+      type: object
+      additionalProperties: false
+      required: [course_id, title, framework, clause, citation_ref, quiz]
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        framework:
+          type: string
+          minLength: 1
+          example: sox
+        clause:
+          type: string
+          minLength: 1
+          example: section-404
+        citation_ref:
+          type: string
+          minLength: 1
+          example: frameworks/framework_sox.md#section-404
+        provider:
+          type: string
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        quiz:
+          $ref: "#/components/schemas/GeneratedQuiz"
 
     ApproveRequest:
       type: object

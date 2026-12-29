@@ -180,8 +180,8 @@ class GeneratedDraftFields:
     title: str
     body: dict[str, Any]
     source_citations: list[dict[str, Any]]
-    gen_model: str
-    gen_provider: str
+    gen_model: str | None
+    gen_provider: str | None
     gen_prompt_version: str
     generated_at: datetime
     generated_by_user_id: uuid.UUID
@@ -216,10 +216,10 @@ def quiz_to_draft_fields(
     framework: str,
     clause: str,
     citation_ref: str,
-    provider_id: str,
-    model: str,
     generated_by_user_id: uuid.UUID,
     now: datetime,
+    provider_id: str | None = None,
+    model: str | None = None,
 ) -> GeneratedDraftFields:
     """Project a validated quiz onto draft fields for the given course.
 

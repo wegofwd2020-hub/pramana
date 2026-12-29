@@ -21,8 +21,10 @@ from fastapi import APIRouter, Depends, Query, status
 from pramana.api.dependencies import (
     ContentRequestService,
     ContentReviewService,
+    QuizIngestService,
     get_content_request_service,
     get_content_review_service,
+    get_quiz_ingest_service,
     require_roles,
 )
 from pramana.api.schemas import (
@@ -34,6 +36,7 @@ from pramana.api.schemas import (
     CourseVersionOut,
     Pagination,
     PublishRequest,
+    QuizIngestRequest,
     RegenerateRequest,
     ReviewNotesRequest,
 )
@@ -44,6 +47,7 @@ router = APIRouter(prefix="/content-drafts", tags=["ContentDrafts"])
 
 Service = Annotated[ContentReviewService, Depends(get_content_review_service)]
 RequestService = Annotated[ContentRequestService, Depends(get_content_request_service)]
+QuizIngestor = Annotated[QuizIngestService, Depends(get_quiz_ingest_service)]
 
 # Authorisation. Authoring roles drive a draft up to review; only a compliance
 # admin may resolve it. Auditors read the queue — seeing what was approved, and
@@ -79,6 +83,28 @@ async def list_content_drafts(
         items=[ContentDraftOut.of(d) for d in items],
         pagination=Pagination(page=page, page_size=page_size, total=total),
     )
+
+
+@router.post(
+    "/quiz",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ContentDraftOut,
+    summary="Ingest a validated quiz payload as a draft",
+    dependencies=[Depends(_AUTHORING)],
+)
+async def ingest_quiz(body: QuizIngestRequest, service: QuizIngestor) -> ContentDraftOut:
+    """Land a reviewed quiz artifact as a ``DRAFT`` for the normal review gate."""
+    draft = await service.ingest_quiz(
+        course_id=body.course_id,
+        title=body.title,
+        framework=body.framework,
+        clause=body.clause,
+        citation_ref=body.citation_ref,
+        quiz=body.quiz,
+        provider_id=body.provider,
+        model=body.model,
+    )
+    return ContentDraftOut.of(draft)
 
 
 @router.get(

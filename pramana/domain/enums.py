@@ -201,6 +201,9 @@ class ContentEvent(StrEnum):
     # In-process generation (ADR-013): Pramana drafted this content itself via
     # the wegofwd-llm seam (distinct from RECEIVE, an ingested Mentible package).
     GENERATE = auto()
+    # A validated quiz payload (a reviewed, tracked JSON artifact) was ingested
+    # directly as a DRAFT via the API — no LLM call.
+    INGEST_QUIZ = auto()
     RECEIVE = auto()
     SUBMIT_FOR_REVIEW = auto()
     REQUEST_CHANGES = auto()

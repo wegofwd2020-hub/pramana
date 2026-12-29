@@ -24,15 +24,18 @@ from pramana.api.app import create_app
 from pramana.api.dependencies import (
     get_content_request_service,
     get_content_review_service,
+    get_course_service,
     get_definitions_root,
     get_principal,
+    get_quiz_ingest_service,
 )
 from pramana.db.models.course import CourseVersion
 from pramana.db.models.identity import RoleName
 from pramana.services.auth import Principal
+from tests.api.test_content_drafts import FakeQuizIngestService, make_draft, quiz_body
 from tests.api.test_content_drafts import FakeService as FakeReviewService
-from tests.api.test_content_drafts import make_draft
 from tests.api.test_content_requests import FakeService as FakeRequestService
+from tests.api.test_courses import FakeCourseService
 
 TENANT = uuid.uuid4()
 CALLER = uuid.uuid4()
@@ -53,6 +56,8 @@ def build_client(*roles: str, tmp_path: Any = None) -> Iterator[TestClient]:
         draft=make_draft(), cv=cv
     )
     app.dependency_overrides[get_content_request_service] = lambda: FakeRequestService()
+    app.dependency_overrides[get_quiz_ingest_service] = lambda: FakeQuizIngestService()
+    app.dependency_overrides[get_course_service] = lambda: FakeCourseService()
     if tmp_path is not None:
         app.dependency_overrides[get_definitions_root] = lambda: tmp_path
     with TestClient(app) as c:
@@ -94,6 +99,8 @@ GATED: list[tuple[str, str, dict[str, Any] | None, str]] = [
     # Content review queue — reading is authoring/audit work.
     ("GET", "/content-drafts", None, RoleName.CONTENT_AUTHOR),
     ("GET", f"/content-drafts/{DRAFT_ID}", None, RoleName.CONTENT_AUTHOR),
+    ("POST", "/content-drafts/quiz", quiz_body(), RoleName.CONTENT_AUTHOR),
+    ("POST", "/courses", {"title": "New course"}, RoleName.CONTENT_AUTHOR),
     ("POST", f"/content-drafts/{DRAFT_ID}/submit-for-review", None, RoleName.CONTENT_AUTHOR),
     (
         "POST",

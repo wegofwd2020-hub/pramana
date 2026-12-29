@@ -24,6 +24,7 @@ from pramana.api import (
     consumer_library,
     content_drafts,
     content_requests,
+    courses,
     exports,
     frameworks,
     roles,
@@ -73,6 +74,7 @@ def create_app(*, settings: Settings | None = None) -> FastAPI:
     app.include_router(consumer_library.router)
     app.include_router(content_drafts.router)
     app.include_router(content_requests.router)
+    app.include_router(courses.router)
     app.include_router(frameworks.router)
     app.include_router(webhooks.router)
     app.include_router(assignments.router)

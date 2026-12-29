@@ -22,6 +22,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,12 +32,13 @@ from pramana.db.models.content import ContentDraft
 from pramana.db.models.course import Course
 from pramana.domain.content_generation import (
     GeneratedDraftFields,
+    GeneratedQuiz,
     build_quiz_prompt,
     quiz_to_draft_fields,
     validate_quiz,
 )
 from pramana.domain.enums import ContentEvent
-from pramana.exceptions import NotFoundError
+from pramana.exceptions import NotFoundError, ValidationError
 from pramana.services import definitions_library
 from pramana.services.audit import append_audit
 
@@ -182,6 +184,107 @@ async def create_quiz_draft(
             # The shared cross-product provenance stamp (ADR-012 D6).
             "provenance": provenance(provider.provider_id, provider.model),
         },
+        occurred_at=now,
+        actor_user_id=generated_by_user_id,
+    )
+    return draft
+
+
+async def ingest_quiz_draft(
+    session: AsyncSession,
+    *,
+    quiz: GeneratedQuiz,
+    tenant_id: uuid.UUID,
+    course_id: uuid.UUID,
+    title: str,
+    framework: str,
+    clause: str,
+    citation_ref: str,
+    generated_by_user_id: uuid.UUID,
+    definitions_root: str | Path,
+    now: datetime,
+    provider_id: str | None = None,
+    model: str | None = None,
+) -> ContentDraft:
+    """Ingest a pre-validated quiz payload as a ``DRAFT`` content draft.
+
+    Unlike :func:`create_quiz_draft` this makes **no** LLM call: the caller
+    posts the reviewed quiz artifact itself (the tracked ``*.quiz.json`` files
+    are in exactly this shape). The payload's schema was already enforced by
+    the request model; here we enforce the citation invariant ("every claim
+    cited") by resolving the clause ref and every question's citation against
+    the definitions library, verify the course belongs to the tenant, and
+    persist a ``DRAFT`` carrying the triggering user as generator so the
+    separation-of-duties check at approval still applies.
+
+    Raises:
+        ValidationError: The clause citation or any question citation does not
+            resolve in the framework doc.
+        NotFoundError: ``course_id`` is not in this tenant.
+    """
+    root = Path(definitions_root)
+    unresolved: list[str] = []
+    if not definitions_library.resolves(root, framework=framework, clause=clause, ref=citation_ref):
+        unresolved.append(citation_ref or clause)
+    for question in quiz.questions:
+        if question.citation not in unresolved and not definitions_library.resolves(
+            root, framework=framework, clause=clause, ref=question.citation
+        ):
+            unresolved.append(question.citation)
+    if unresolved:
+        raise ValidationError(
+            "one or more citations do not resolve in the definitions library",
+            context={"framework": framework, "unresolved": unresolved},
+        )
+
+    course = (
+        await session.execute(
+            select(Course.id).where(Course.id == course_id, Course.tenant_id == tenant_id)
+        )
+    ).scalar_one_or_none()
+    if course is None:
+        raise NotFoundError(
+            "course not found in tenant",
+            context={"course_id": str(course_id), "tenant_id": str(tenant_id)},
+        )
+
+    fields = quiz_to_draft_fields(
+        quiz,
+        tenant_id=tenant_id,
+        course_id=course_id,
+        title=title,
+        framework=framework,
+        clause=clause,
+        citation_ref=citation_ref,
+        provider_id=provider_id,
+        model=model,
+        generated_by_user_id=generated_by_user_id,
+        now=now,
+    )
+    draft = ContentDraft(**fields.as_model_kwargs())
+    session.add(draft)
+    await session.flush()
+
+    payload: dict[str, Any] = {
+        "framework": framework,
+        "clause": clause,
+        "citation_ref": citation_ref,
+        "question_count": len(quiz.questions),
+        "pass_threshold_pct": quiz.pass_threshold_pct,
+        "generated_by_user_id": str(generated_by_user_id),
+    }
+    if provider_id is not None:
+        payload["provider"] = provider_id
+    if model is not None:
+        payload["model"] = model
+
+    await append_audit(
+        session,
+        tenant_id=tenant_id,
+        entity_type="content_draft",
+        entity_id=str(draft.id),
+        event_type=f"content_draft.{ContentEvent.INGEST_QUIZ.value}",
+        payload=payload,
         occurred_at=now,
         actor_user_id=generated_by_user_id,
     )
