@@ -112,6 +112,46 @@ Registry state after the sync: `US-SOX-0001` has **two** version rows —
 version bump adds a history row rather than overwriting.
 
 
+## Update (2026-12-29): quiz ingestion API + minimal course creation
+
+PR #63 (merge `ddfc313`, branch `feat/quiz-ingestion-api`) adds the formal
+platform ingestion path the renderer work was waiting on, deployed with
+smoke green. No lesson registry change, so no sync was needed.
+
+- `POST /courses` creates a course (`title` required; `description`,
+  `cooldown_days`, `pass_threshold_pct`, `framework_tags`, `topic_tags`;
+  defaults 365/80; `content_author`/`compliance_admin`; audited
+  `course.created`). This closes the fresh-tenant gap: prod previously had
+  0 courses and no route to make one. List/get/update/archive remain
+  deferred.
+- `POST /content-drafts/quiz` ingests a validated `GeneratedQuiz` payload
+  — the exact shape of the tracked `*.quiz.json` files — as a `DRAFT`
+  `ContentDraft`, with **no LLM call** (prod still has no `LLM_API_KEY`).
+  Body: `course_id`, `title`, `framework`, `clause`, `citation_ref`,
+  `quiz`, optional `provider`/`model`. The service resolves `citation_ref`
+  and every question `citation` against the definitions library (422 with
+  the unresolved refs), 404s a course outside the caller's tenant, records
+  the caller as `generated_by_user_id` so separation of duties still bars
+  self-approval, stamps `gen_engine=pramana` /
+  `gen_prompt_version=pramana-quiz-2026-06` (provider/model null when
+  omitted), and audits `content_draft.ingest_quiz`. The existing
+  submit → approve (different user) → publish flow materialises the quiz
+  questions and propagates `pass_threshold_pct`.
+- OpenAPI updated with the route and `QuizIngestRequest` /
+  `GeneratedQuiz` / `GeneratedQuestion` schemas and the /courses create
+  entry. Tests cover API fakes (`tests/api/test_courses.py`,
+  `tests/api/test_content_drafts.py`, `tests/api/test_rbac.py`) and a
+  real-Postgres integration suite (`tests/integration/test_quiz_ingestion.py`)
+  that ingests both tracked SOX quizzes and runs the full lifecycle.
+  Gates: ruff/format/mypy clean; full pytest 1045 passed, 1 xfailed,
+  4 known environmental failures in `test_audit_role_privileges.py`.
+  Post-deploy check: unauthenticated POST to both new routes returns 401
+  (routes live and gated).
+- The tracked quiz files were **not** auto-ingested: prod still has 0
+  courses and 0 drafts. Ingesting them is an operator call through the new
+  API (or a later explicit step).
+
+
 ## Where things stand
 
 Working on vaganam (Ubuntu 24.04, Blender 4.0.2, ffmpeg, Piper).
@@ -198,10 +238,12 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
    Artifact: `scripts/blender_lesson/examples/us-sox-0003.quiz.json`
    (approved; Q1 distractors hardened during review; tracked next to the spec
    because the render wipes `out/` — copy it into `out/us-sox-0003/` when
-   bundling a deliverable, and a test guards the tracked one). Formal platform ingestion via `create_quiz_draft` still
-   needs an API endpoint — separate work. Retake rule still open: whether a
-   retake re-watches the video (`VIDEO_MIN_WATCH_PCT` already gates first
-   attempt).
+   bundling a deliverable, and a test guards the tracked one). Formal platform ingestion now has
+   `POST /content-drafts/quiz` (PR #63, 2026-12-29; ingests the tracked JSON
+   verbatim, no LLM call) plus `POST /courses`; `create_quiz_draft` (LLM
+   generation) still has no HTTP shell and prod has no `LLM_API_KEY`.
+   Retake rule still open: whether a retake re-watches the video
+   (`VIDEO_MIN_WATCH_PCT` already gates first attempt).
 6. ~~Storyboard v2 for US-SOX-0001 (hook, objectives, worked example, recap, quiz).~~ Done 2026-12-26: PR #61 (`3ee2f31`), approved at gates 1 and 2 — 14 scenes, 71 s, `version: 2026-12-26.1`, quiz `scripts/blender_lesson/examples/us-sox-0001.quiz.json` (5 questions, pass 80%, `#section-404` citations, schema-checked by `validate_quiz` in a test). Deployed and synced: the registry keeps both US-SOX-0001 version rows, each with its render evidence.
 7. ~~Open the PR for `feat/blender-lesson-renderer`~~ Opened 2026-12-24:
    https://github.com/wegofwd2020-hub/pramana/pull/56
@@ -217,4 +259,4 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Resume prompt
 
-"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. All tracked tasks are done: the registry is live (PR #57, deployed, populated), US-SOX-0001 got visual fixes (PR #59: label wrap, office backdrop, navy box contrast), gate-1 approval (PR #60) and storyboard v2 (PR #61: 14 scenes — hook, objectives, worked example, recap, quiz — with a tracked quiz file), gate 2 accepted, all deployed and synced; both US-SOX-0001 version rows carry render evidence. No task is pending. Open candidates if the user wants work: formal quiz ingestion via an API endpoint, and the retake-rule question noted under task 5."
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. All tracked tasks are done: the registry is live (PR #57, deployed, populated), US-SOX-0001 got visual fixes (PR #59: label wrap, office backdrop, navy box contrast), gate-1 approval (PR #60) and storyboard v2 (PR #61: 14 scenes — hook, objectives, worked example, recap, quiz — with a tracked quiz file), gate 2 accepted, all deployed and synced; both US-SOX-0001 version rows carry render evidence. Quiz ingestion is now available via the API (PR #63, 2026-12-29, deployed): POST /courses and POST /content-drafts/quiz (no LLM call); the tracked quiz files have not been ingested into prod (still 0 courses/drafts). No task is pending. Open candidates if the user wants work: ingest the tracked quizzes into prod through the new API, an LLM-generation endpoint once a managed LLM_API_KEY is configured, and the retake-rule question noted under task 5."
