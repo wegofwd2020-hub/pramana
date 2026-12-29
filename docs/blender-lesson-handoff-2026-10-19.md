@@ -147,9 +147,49 @@ smoke green. No lesson registry change, so no sync was needed.
   4 known environmental failures in `test_audit_role_privileges.py`.
   Post-deploy check: unauthenticated POST to both new routes returns 401
   (routes live and gated).
-- The tracked quiz files were **not** auto-ingested: prod still has 0
-  courses and 0 drafts. Ingesting them is an operator call through the new
-  API (or a later explicit step).
+- The tracked quiz files were **not** auto-ingested by the PR itself; see
+  the next update — they were ingested and published in prod the same day.
+
+
+## Update (2026-12-29): tracked quizzes ingested and published in prod
+
+The operator call happened the same day, and it found (and fixed) a real
+publish bug.
+
+- **PR #65** (`04021b9`): the first real publish crashed —
+  `get_sessionmaker` runs `autoflush=False` and
+  `ContentDraft.published_course_version_id` has no relationship to
+  `course_version`, so the commit-time flush ran the draft UPDATE before
+  the course_version INSERT and tripped
+  `fk_content_draft_published_course_version_id_course_version`. The
+  integration fixture's sessionmaker (autoflush on) masked the ordering, so
+  every test passed while prod publish was broken from the start (nothing
+  had ever published). Fix: an explicit `session.flush()` in
+  `publish_draft` right after the inserts, plus a regression test that
+  runs the full lifecycle on an `autoflush=False` session. CI 4/4,
+  deployed same day, smoke green.
+- Ingested in-container through the real routes (principals injected; no
+  OIDC machine token), two identities in the WeGoFwd tenant:
+  `wegofwd2020+author@gmail.com` (`content_author`, seeded out of band —
+  ingest + submit) and `wegofwd2020@gmail.com` (`compliance_admin`,
+  approve + publish). Separation of duties is visible in the audit chain:
+  `ingest_quiz`/`submit_for_review` actor ≠ `approve`/`publish` actor.
+- Result: **2 courses, 2 published drafts, 2 active course versions,
+  10 questions / 40 options**:
+
+  | course | id | draft | version |
+  |---|---|---|---|
+  | SOX 404 — ICFR awareness | `12d20316-5d17-4377-bba7-7f22b3afecc5` | `524fc81d-9916-41a1-a551-5aecbcc4b297` | `4d2af826-88b9-4f57-8ef2-55a4e6f1750a` (v1) |
+  | SOX 806 — whistleblower protection | `e35c4485-6b54-4df8-8a3b-4c13dbd8fe01` | `0d4696c6-e06f-44e8-bcf7-748c5c6a217c` | `a96a370c-923d-4446-9cb0-79a0b5dad6da` (v1) |
+
+- Attestations cite the lesson gates (0001 storyboard v2 gate 2 accepted
+  2026-12-26; 0003 gate 1 approved 2026-12-24). Audit: `course.created` ×2,
+  `content_draft.ingest_quiz` ×2, submit/approve/publish ×2 each.
+  `verify_audit.py`: 13 rows, chain unbroken. Post-run smoke 5/5.
+- Quiz-only: `video_asset_id` is null on both versions (no video block) —
+  the lesson MP4s are not attached; that stays on the VIDEO-1 path.
+- Not in the consumer catalog yet: publishing creates the course version,
+  but a learner sees it only once the course sits in an entitled package.
 
 
 ## Where things stand
@@ -240,8 +280,10 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
    because the render wipes `out/` — copy it into `out/us-sox-0003/` when
    bundling a deliverable, and a test guards the tracked one). Formal platform ingestion now has
    `POST /content-drafts/quiz` (PR #63, 2026-12-29; ingests the tracked JSON
-   verbatim, no LLM call) plus `POST /courses`; `create_quiz_draft` (LLM
-   generation) still has no HTTP shell and prod has no `LLM_API_KEY`.
+   verbatim, no LLM call) plus `POST /courses`; both tracked quizzes were
+   ingested and published in prod the same day (2 courses, 2 active
+   versions — see the 2026-12-29 ingestion update above). `create_quiz_draft`
+   (LLM generation) still has no HTTP shell and prod has no `LLM_API_KEY`.
    Retake rule still open: whether a retake re-watches the video
    (`VIDEO_MIN_WATCH_PCT` already gates first attempt).
 6. ~~Storyboard v2 for US-SOX-0001 (hook, objectives, worked example, recap, quiz).~~ Done 2026-12-26: PR #61 (`3ee2f31`), approved at gates 1 and 2 — 14 scenes, 71 s, `version: 2026-12-26.1`, quiz `scripts/blender_lesson/examples/us-sox-0001.quiz.json` (5 questions, pass 80%, `#section-404` citations, schema-checked by `validate_quiz` in a test). Deployed and synced: the registry keeps both US-SOX-0001 version rows, each with its render evidence.
@@ -259,4 +301,4 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Resume prompt
 
-"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. All tracked tasks are done: the registry is live (PR #57, deployed, populated), US-SOX-0001 got visual fixes (PR #59: label wrap, office backdrop, navy box contrast), gate-1 approval (PR #60) and storyboard v2 (PR #61: 14 scenes — hook, objectives, worked example, recap, quiz — with a tracked quiz file), gate 2 accepted, all deployed and synced; both US-SOX-0001 version rows carry render evidence. Quiz ingestion is now available via the API (PR #63, 2026-12-29, deployed): POST /courses and POST /content-drafts/quiz (no LLM call); the tracked quiz files have not been ingested into prod (still 0 courses/drafts). No task is pending. Open candidates if the user wants work: ingest the tracked quizzes into prod through the new API, an LLM-generation endpoint once a managed LLM_API_KEY is configured, and the retake-rule question noted under task 5."
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. All tracked tasks are done: the registry is live (PR #57, deployed, populated), US-SOX-0001 and US-SOX-0003 passed gates 1 and 2, the quiz ingestion API is live (PR #63) and both tracked quizzes are now ingested and published in prod (2026-12-29: courses `12d20316`/`e35c4485`, active versions `4d2af826`/`a96a370c`; the publish crash found on first use is fixed in PR #65). No task is pending. Open candidates if the user wants work: an LLM-generation endpoint once a managed `LLM_API_KEY` is configured, the retake-rule question noted under task 5, attaching the lesson MP4s to the published versions (VIDEO-1 path), putting the courses into an entitled package so learners see them, and the course list/get/update/archive endpoints (still deferred)."
