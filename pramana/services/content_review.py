@@ -414,6 +414,13 @@ async def publish_draft(
     session.add(course_version)
     for spec in quiz.questions:
         _add_question(session, course_version_id, spec)
+    # Flush now: the prod sessionmaker runs autoflush=False, and nothing else
+    # forces the INSERT before the draft UPDATE that follows (there is no
+    # relationship between content_draft.published_course_version_id and
+    # course_version to sort the flush by). Without this the commit-time flush
+    # can UPDATE the draft first and trip
+    # fk_content_draft_published_course_version_id_course_version.
+    await session.flush()
 
     # Propagate the quiz's declared threshold onto the (mutable) course metadata
     # so the published quiz governs its own grading.
