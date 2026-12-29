@@ -422,14 +422,17 @@ async def publish_draft(
     # fk_content_draft_published_course_version_id_course_version.
     await session.flush()
 
-    # Propagate the quiz's declared threshold onto the (mutable) course metadata
-    # so the published quiz governs its own grading.
+    # Point the course at the version learners actually get, and propagate the
+    # quiz's declared threshold onto the (mutable) course metadata so the
+    # published quiz governs its own grading. consumer start_quiz/start_view
+    # and assignment creation read current_version_id — without this the
+    # course is published but unreachable.
+    course_values: dict[str, Any] = {"current_version_id": course_version_id}
     if quiz.pass_threshold_pct is not None:
-        await session.execute(
-            update(Course)
-            .where(Course.id == draft.course_id)
-            .values(pass_threshold_pct=quiz.pass_threshold_pct)
-        )
+        course_values["pass_threshold_pct"] = quiz.pass_threshold_pct
+    await session.execute(
+        update(Course).where(Course.id == draft.course_id).values(**course_values)
+    )
 
     draft.status = new.status.value
     draft.published_course_version_id = course_version_id
