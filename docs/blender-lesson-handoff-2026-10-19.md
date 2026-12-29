@@ -186,6 +186,17 @@ publish bug.
   2026-12-26; 0003 gate 1 approved 2026-12-24). Audit: `course.created` ×2,
   `content_draft.ingest_quiz` ×2, submit/approve/publish ×2 each.
   `verify_audit.py`: 13 rows, chain unbroken. Post-run smoke 5/5.
+- **Second publish bug found by fresh-context review of PR #65** (PR #67,
+  `d674e3c`): `publish_draft` never wrote `course.current_version_id` —
+  no prod code path ever did (only the test fixture seeds it), so every
+  API-published course stayed `NULL` there and learner
+  `start_quiz`/`start_view` plus assignment creation raised
+  `course has no active version` even with entitlement. Same
+  fixture-masks-prod shape as the autoflush bug. Fix: the Course UPDATE at
+  publish now always sets `current_version_id` (threshold propagation
+  stays conditional). Deployed same day; the two already-published prod
+  courses were repaired with a direct UPDATE (both now point at their v1
+  versions, threshold 80).
 - Quiz-only: `video_asset_id` is null on both versions (no video block) —
   the lesson MP4s are not attached; that stays on the VIDEO-1 path.
 - Not in the consumer catalog yet: publishing creates the course version,
@@ -301,4 +312,4 @@ Pictures were visible in an earlier frame (before `a992399`), so the picture cod
 
 ## Resume prompt
 
-"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. All tracked tasks are done: the registry is live (PR #57, deployed, populated), US-SOX-0001 and US-SOX-0003 passed gates 1 and 2, the quiz ingestion API is live (PR #63) and both tracked quizzes are now ingested and published in prod (2026-12-29: courses `12d20316`/`e35c4485`, active versions `4d2af826`/`a96a370c`; the publish crash found on first use is fixed in PR #65). No task is pending. Open candidates if the user wants work: an LLM-generation endpoint once a managed `LLM_API_KEY` is configured, the retake-rule question noted under task 5, attaching the lesson MP4s to the published versions (VIDEO-1 path), putting the courses into an entitled package so learners see them, and the course list/get/update/archive endpoints (still deferred)."
+"Continue the Blender lesson renderer. Read docs/blender-lesson-handoff-2026-10-19.md. All tracked tasks are done: the registry is live (PR #57, deployed, populated), US-SOX-0001 and US-SOX-0003 passed gates 1 and 2, the quiz ingestion API is live (PR #63) and both tracked quizzes are now ingested and published in prod (2026-12-29: courses `12d20316`/`e35c4485`, active versions `4d2af826`/`a96a370c`; two publish bugs found on first use are fixed — flush ordering in PR #65, `course.current_version_id` in PR #67 — and the two prod courses repaired). No task is pending. Open candidates if the user wants work: putting the courses into an entitled package so learners can actually reach them, an LLM-generation endpoint once a managed `LLM_API_KEY` is configured, the retake-rule question noted under task 5, attaching the lesson MP4s to the published versions (VIDEO-1 path), and the course list/get/update/archive endpoints (still deferred)."
