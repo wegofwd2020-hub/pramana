@@ -362,3 +362,79 @@ async def test_generator_cannot_approve_their_own_ingested_quiz(db: AsyncSession
         )
     assert approved.status_code == 409
     assert approved.json()["error"]["code"] == "separation_of_duties"
+
+
+async def test_lifecycle_commits_on_prod_autoflush_false_session(
+    db: AsyncSession, sessions, engine: object
+) -> None:
+    """The prod sessionmaker sets ``autoflush=False``; the lifecycle must commit.
+
+    Regression for the first real prod publish (2026-12-29): with autoflush off
+    and no relationship between ``content_draft.published_course_version_id``
+    and ``course_version``, the commit-time flush ran the draft UPDATE before
+    the course_version INSERT and hit
+    ``fk_content_draft_published_course_version_id_course_version``. The default
+    test sessionmaker (autoflush=True) masks the ordering by flushing the
+    pending INSERT at the first ``session.execute`` inside ``publish_draft``.
+    """
+    tenant, author, approver = await _seed_actors(db)
+    prod_sessions = async_sessionmaker(  # type: ignore[arg-type]
+        engine, expire_on_commit=False, autoflush=False
+    )
+
+    app = create_app()
+    holder: dict[str, Any] = {}
+
+    async def _override_session():
+        async with prod_sessions() as s:
+            try:
+                yield s
+                await s.commit()
+            except Exception:
+                await s.rollback()
+                raise
+
+    app.dependency_overrides[get_db_session] = _override_session
+    app.dependency_overrides[get_principal] = lambda: holder["p"]
+    app.dependency_overrides[get_definitions_root] = lambda: DEFINITIONS_ROOT
+
+    with TestClient(app) as c:
+        holder["p"] = Principal(
+            user_id=author.user_id,
+            tenant_id=tenant.id,
+            roles=frozenset({RoleName.CONTENT_AUTHOR}),
+        )
+        created = c.post("/courses", json={"title": "SOX 404 course"})
+        assert created.status_code == 201, created.text
+        course_id = created.json()["course_id"]
+
+        payload = _quiz_payload(
+            QUIZ_0001,
+            course_id=course_id,
+            framework="sox",
+            clause="section-404",
+            citation_ref="frameworks/framework_sox.md#section-404",
+        )
+        resp = c.post("/content-drafts/quiz", json=payload)
+        assert resp.status_code == 201, resp.text
+        draft_id = resp.json()["draft_id"]
+
+        submitted = c.post(f"/content-drafts/{draft_id}/submit-for-review")
+        assert submitted.status_code == 200, submitted.text
+
+        holder["p"] = Principal(
+            user_id=approver.user_id,
+            tenant_id=tenant.id,
+            roles=frozenset({RoleName.COMPLIANCE_ADMIN}),
+        )
+        approved = c.post(
+            f"/content-drafts/{draft_id}/approve",
+            json={"attestation_text": "Questions match SOX 404."},
+        )
+        assert approved.status_code == 200, approved.text
+
+        published = c.post(f"/content-drafts/{draft_id}/publish", json={})
+    assert published.status_code == 201, published.text
+    body = published.json()
+    assert body["version_number"] == 1
+    assert body["is_active"] is True
